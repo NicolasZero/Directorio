@@ -11,6 +11,8 @@ import NewsRichTextEditor from '../components/newsRichTextEditor'
 import { newsHtmlHasText, sanitizeNewsHtml } from '../utils/newsContent'
 import type { NewsEntry } from '../types/news'
 
+const MAX_NEWS_IMAGES = 5
+
 function localDateValue() {
   const date = new Date()
   date.setMinutes(date.getMinutes() - date.getTimezoneOffset())
@@ -26,6 +28,7 @@ export default function NewsForm() {
   const [title, setTitle] = useState('')
   const [summary, setSummary] = useState('')
   const [content, setContent] = useState('')
+  const [carouselImages, setCarouselImages] = useState<string[]>([])
   const [category, setCategory] = useState('General')
   const [image, setImage] = useState('')
   const [status, setStatus] = useState<'Borrador' | 'Publicado'>('Borrador')
@@ -33,7 +36,12 @@ export default function NewsForm() {
   const [loading, setLoading] = useState(isEdit)
   const [saving, setSaving] = useState(false)
   const [imagePickerOpen, setImagePickerOpen] = useState(false)
+  const [carouselPickerOpen, setCarouselPickerOpen] = useState(false)
   const [error, setError] = useState('')
+  const contentImageCount = (content.match(/<img\b/gi) ?? []).length
+  const totalArticleImageCount = contentImageCount + carouselImages.length
+  const availableContentImages = Math.max(0, MAX_NEWS_IMAGES - carouselImages.length)
+  const availableCarouselImages = Math.max(0, MAX_NEWS_IMAGES - totalArticleImageCount)
 
   useEffect(() => {
     if (!id) return
@@ -55,6 +63,7 @@ export default function NewsForm() {
           setContent(sanitizeNewsHtml(item.content || ''))
           setCategory(item.category || 'General')
           setImage(item.image || '')
+          setCarouselImages(Array.isArray(item.carousel_images) ? item.carousel_images : [])
           setStatus(item.status === 'Publicado' ? 'Publicado' : 'Borrador')
           setPublishedAt(item.published_at ? item.published_at.slice(0, 10) : '')
         }
@@ -79,6 +88,10 @@ export default function NewsForm() {
       setError('Agrega contenido antes de guardar la noticia.')
       return
     }
+    if (totalArticleImageCount > MAX_NEWS_IMAGES) {
+      setError(`La noticia puede tener hasta ${MAX_NEWS_IMAGES} imágenes entre el contenido y el carrusel, sin contar la portada.`)
+      return
+    }
     setSaving(true)
 
     try {
@@ -91,6 +104,7 @@ export default function NewsForm() {
           content: content.trim(),
           category: category.trim() || 'General',
           image: image.trim() || null,
+          carouselImages,
           publishedAt: publishedAt || null,
           ...(isEdit && user?.role === 'Administrador' ? { status } : {}),
         }),
@@ -203,7 +217,11 @@ export default function NewsForm() {
                     <label className="text-sm font-semibold">Contenido del artículo <span className="text-destructive">*</span></label>
                     <p className="mt-1 text-xs text-muted-foreground">Usa la barra de herramientas para dar formato al texto.</p>
                   </div>
-                  <NewsRichTextEditor value={content} onChange={setContent} />
+                  <NewsRichTextEditor
+                    value={content}
+                    onChange={setContent}
+                    maxImages={availableContentImages}
+                  />
                 </div>
               </CardContent>
             </Card>
@@ -256,6 +274,61 @@ export default function NewsForm() {
                       <p className="text-xs text-muted-foreground">Los borradores solo son visibles para administradores.</p>
                     </div>
                   )}
+                </CardContent>
+              </Card>
+
+              <Card className="min-w-0 shadow-sm">
+                <CardHeader className="pb-4">
+                  <div className="flex items-center gap-2">
+                    <ImagePlus className="h-4 w-4 text-violet-600" />
+                    <CardTitle className="text-base">Carrusel de imágenes</CardTitle>
+                  </div>
+                  <p className="text-sm text-muted-foreground">
+                    Agrega imágenes adicionales. Contenido y carrusel comparten un límite de {MAX_NEWS_IMAGES}; la portada no cuenta.
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {totalArticleImageCount}/{MAX_NEWS_IMAGES} imágenes usadas
+                  </p>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  {carouselImages.length > 0 && (
+                    <div className="grid grid-cols-2 gap-3">
+                      {carouselImages.map((carouselImage, index) => (
+                        <div key={`${carouselImage}-${index}`} className="relative overflow-hidden rounded-xl border bg-muted">
+                          <img
+                            src={carouselImage}
+                            alt={`Imagen ${index + 1} del carrusel`}
+                            className="aspect-video w-full object-cover"
+                          />
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            className="absolute right-2 top-2 shadow-sm"
+                            aria-label={`Quitar imagen ${index + 1} del carrusel`}
+                            onClick={() => setCarouselImages((current) => current.filter((_, itemIndex) => itemIndex !== index))}
+                          >
+                            Quitar
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full"
+                    disabled={availableCarouselImages === 0}
+                    onClick={() => setCarouselPickerOpen(true)}
+                  >
+                    <ImagePlus className="mr-2 h-4 w-4" />
+                    Agregar imagen al carrusel
+                  </Button>
+                  <p className="text-xs text-muted-foreground">
+                    {availableCarouselImages === 0
+                      ? 'Se alcanzó el límite de imágenes para esta noticia.'
+                      : `Puedes agregar ${availableCarouselImages} imagen${availableCarouselImages === 1 ? '' : 'es'} más.`}
+                  </p>
                 </CardContent>
               </Card>
 
@@ -331,6 +404,16 @@ export default function NewsForm() {
             onSelect={(url) => {
               setImage(url)
               setImagePickerOpen(false)
+            }}
+          />
+          <ImagePicker
+            open={carouselPickerOpen}
+            onClose={() => setCarouselPickerOpen(false)}
+            onSelect={(url) => {
+              if (totalArticleImageCount < MAX_NEWS_IMAGES) {
+                setCarouselImages((current) => [...current, url])
+              }
+              setCarouselPickerOpen(false)
             }}
           />
         </form>

@@ -127,6 +127,7 @@ CREATE TABLE IF NOT EXISTS news (
     content text NOT NULL,
     category varchar NOT NULL DEFAULT 'General',
     image varchar,
+    carousel_images text[] NOT NULL DEFAULT '{}',
    status varchar NOT NULL DEFAULT 'Publicado',
    published_at date DEFAULT CURRENT_DATE,
    created_at timestamp DEFAULT NOW(),
@@ -135,6 +136,9 @@ CREATE TABLE IF NOT EXISTS news (
 
 ALTER TABLE news
    ADD COLUMN IF NOT EXISTS status varchar NOT NULL DEFAULT 'Publicado';
+
+ALTER TABLE news
+   ADD COLUMN IF NOT EXISTS carousel_images text[] NOT NULL DEFAULT '{}';
 
 CREATE TABLE IF NOT EXISTS course_modules (
     id integer PRIMARY KEY NOT NULL UNIQUE GENERATED ALWAYS AS IDENTITY (START WITH 1),

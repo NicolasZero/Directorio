@@ -9,6 +9,7 @@ import { getNewsEmbedUrl, sanitizeNewsHtml } from '../utils/newsContent'
 type NewsRichTextEditorProps = {
   value: string
   onChange: (value: string) => void
+  maxImages: number
 }
 
 type ToolbarButtonProps = {
@@ -16,6 +17,8 @@ type ToolbarButtonProps = {
   icon: ReactNode
   onClick: () => void
 }
+
+const MAX_NEWS_VIDEO_PLAYERS = 3
 
 function ToolbarButton({ label, icon, onClick }: ToolbarButtonProps) {
   return (
@@ -34,11 +37,13 @@ function ToolbarButton({ label, icon, onClick }: ToolbarButtonProps) {
   )
 }
 
-export default function NewsRichTextEditor({ value, onChange }: NewsRichTextEditorProps) {
+export default function NewsRichTextEditor({ value, onChange, maxImages }: NewsRichTextEditorProps) {
   const editorRef = useRef<HTMLDivElement>(null)
   const savedRangeRef = useRef<Range | null>(null)
   const lastEmittedValueRef = useRef<string | null>(null)
   const [imagePickerOpen, setImagePickerOpen] = useState(false)
+  const [imageCount, setImageCount] = useState(0)
+  const [imageLimitError, setImageLimitError] = useState('')
   const [linkDialogOpen, setLinkDialogOpen] = useState(false)
   const [linkUrl, setLinkUrl] = useState('')
   const [linkError, setLinkError] = useState('')
@@ -51,6 +56,7 @@ export default function NewsRichTextEditor({ value, onChange }: NewsRichTextEdit
 
     const editor = editorRef.current
     if (editor && editor.innerHTML !== value) editor.innerHTML = sanitizeNewsHtml(value)
+    if (editor) setImageCount(editor.querySelectorAll('img').length)
   }, [value])
 
   const saveSelection = () => {
@@ -75,6 +81,7 @@ export default function NewsRichTextEditor({ value, onChange }: NewsRichTextEdit
   const emitChange = () => {
     if (editorRef.current) {
       const cleanValue = sanitizeNewsHtml(editorRef.current.innerHTML)
+      setImageCount(editorRef.current.querySelectorAll('img').length)
       lastEmittedValueRef.current = cleanValue
       onChange(cleanValue)
     }
@@ -114,23 +121,30 @@ export default function NewsRichTextEditor({ value, onChange }: NewsRichTextEdit
     image.alt = 'Imagen insertada en la noticia'
     const selection = window.getSelection()
     const editor = editorRef.current
-
-    if (selection?.rangeCount && editor) {
-      const range = selection.getRangeAt(0)
-      if (editor.contains(range.commonAncestorContainer)) {
-        range.deleteContents()
-        range.insertNode(image)
-        range.setStartAfter(image)
-        range.collapse(true)
-        selection.removeAllRanges()
-        selection.addRange(range)
-      } else {
-        editor.append(image)
-      }
-    } else {
-      editorRef.current?.append(image)
+    const range = selection?.rangeCount && editor?.contains(selection.anchorNode)
+      ? selection.getRangeAt(0)
+      : null
+    const selectedImageCount = range && !range.collapsed
+      ? range.cloneContents().querySelectorAll('img').length
+      : 0
+    const currentImageCount = editor?.querySelectorAll('img').length ?? 0
+    if (currentImageCount - selectedImageCount >= maxImages) {
+      setImageLimitError(`No hay espacio para más imágenes en el contenido con el carrusel actual. El límite total es de 5 imágenes.`)
+      return
     }
 
+    if (range && selection) {
+      range.deleteContents()
+      range.insertNode(image)
+      range.setStartAfter(image)
+      range.collapse(true)
+      selection.removeAllRanges()
+      selection.addRange(range)
+    } else {
+      editor?.append(image)
+    }
+
+    setImageLimitError('')
     saveSelection()
     emitChange()
   }
@@ -152,22 +166,28 @@ export default function NewsRichTextEditor({ value, onChange }: NewsRichTextEdit
       : /\.(mp4|webm|ogv|mov|m4v)$/.test(path)
         ? 'video'
         : null
-    const hasMediaPlayer = Boolean(embedUrl || mediaType)
     restoreSelection()
     const selection = window.getSelection()
     const editor = editorRef.current
     const range = selection?.rangeCount && editor?.contains(selection.anchorNode)
       ? selection.getRangeAt(0)
       : null
-    const element = embedUrl
+    const existingVideoPlayers = editor?.querySelectorAll('video, iframe').length ?? 0
+    const selectedVideoPlayers = range && !range.collapsed
+      ? range.cloneContents().querySelectorAll('video, iframe').length
+      : 0
+    const isVideoPlayer = Boolean(embedUrl) || mediaType === 'video'
+    const shouldRenderPlayer = Boolean(embedUrl || mediaType)
+      && (!isVideoPlayer || existingVideoPlayers - selectedVideoPlayers < MAX_NEWS_VIDEO_PLAYERS)
+    const element = shouldRenderPlayer && embedUrl
       ? document.createElement('iframe')
-      : mediaType
+      : shouldRenderPlayer && mediaType
         ? document.createElement(mediaType)
         : document.createElement('a')
-    if (mediaType) {
+    if (shouldRenderPlayer && mediaType) {
       element.setAttribute('src', url.href)
       element.setAttribute('controls', '')
-    } else if (embedUrl) {
+    } else if (shouldRenderPlayer && embedUrl) {
       element.setAttribute('src', embedUrl)
       element.setAttribute('title', 'Reproductor de video')
       element.setAttribute('allow', 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share')
@@ -185,7 +205,7 @@ export default function NewsRichTextEditor({ value, onChange }: NewsRichTextEdit
     if (range && selection) {
       range.deleteContents()
       range.insertNode(element)
-      if (hasMediaPlayer) {
+      if (shouldRenderPlayer) {
         const lineBreak = document.createElement('br')
         range.setStartAfter(element)
         range.insertNode(lineBreak)
@@ -274,7 +294,10 @@ export default function NewsRichTextEditor({ value, onChange }: NewsRichTextEdit
           onMouseUp={saveSelection}
           onBlur={saveSelection}
         />
-        <p className="border-t px-4 py-2 text-xs text-muted-foreground">Puedes dar formato al texto y subir imágenes de hasta 5 MB.</p>
+        <p className="border-t px-4 py-2 text-xs text-muted-foreground">
+          Puedes dar formato al texto y subir imágenes de hasta 5 MB. Imágenes en contenido: {imageCount}/{maxImages}.
+        </p>
+        {imageLimitError && <p className="px-4 pb-3 text-xs text-destructive" role="alert">{imageLimitError}</p>}
       </div>
       <ImagePicker
         open={imagePickerOpen}
@@ -287,7 +310,7 @@ export default function NewsRichTextEditor({ value, onChange }: NewsRichTextEdit
       <Dialog
         open={linkDialogOpen}
         title="Agregar enlace o medio"
-        description="Pega la URL. Se admiten archivos directos, YouTube, Vimeo, Dailymotion, publicaciones y reels de Instagram, y videos o publicaciones de Facebook compatibles."
+        description="Pega la URL. Se admiten videos directos y de plataformas compatibles, hasta 3 reproductores; los siguientes se insertan como enlace."
         confirmText="Insertar"
         onClose={() => setLinkDialogOpen(false)}
         onConfirm={insertLinkOrMedia}
