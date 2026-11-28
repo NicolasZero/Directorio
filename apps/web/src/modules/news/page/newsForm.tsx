@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { useAuth } from '@/context/authContext'
-import NewsImagePicker from '../components/newsImagePicker'
+import ImagePicker from '@/modules/files/components/ImagePicker'
 import NewsRichTextEditor from '../components/newsRichTextEditor'
 import { newsHtmlHasText, sanitizeNewsHtml } from '../utils/newsContent'
 import type { NewsEntry } from '../types/news'
@@ -325,7 +325,7 @@ export default function NewsForm() {
             </div>
           </div>
 
-          <NewsImagePicker
+          <ImagePicker
             open={imagePickerOpen}
             onClose={() => setImagePickerOpen(false)}
             onSelect={(url) => {

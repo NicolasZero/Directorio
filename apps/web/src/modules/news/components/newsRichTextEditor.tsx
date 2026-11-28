@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { AlignCenter, AlignLeft, AlignRight, Bold, Heading2, Heading3, ImagePlus, Italic, Link2, List, ListOrdered, Quote, Underline } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import NewsImagePicker from './newsImagePicker'
-import { sanitizeNewsHtml } from '../utils/newsContent'
+import { Dialog } from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import ImagePicker from '@/modules/files/components/ImagePicker'
+import { getNewsEmbedUrl, sanitizeNewsHtml } from '../utils/newsContent'
 
 type NewsRichTextEditorProps = {
   value: string
@@ -37,6 +39,9 @@ export default function NewsRichTextEditor({ value, onChange }: NewsRichTextEdit
   const savedRangeRef = useRef<Range | null>(null)
   const lastEmittedValueRef = useRef<string | null>(null)
   const [imagePickerOpen, setImagePickerOpen] = useState(false)
+  const [linkDialogOpen, setLinkDialogOpen] = useState(false)
+  const [linkUrl, setLinkUrl] = useState('')
+  const [linkError, setLinkError] = useState('')
 
   useEffect(() => {
     if (lastEmittedValueRef.current === value) {
@@ -130,6 +135,78 @@ export default function NewsRichTextEditor({ value, onChange }: NewsRichTextEdit
     emitChange()
   }
 
+  const insertLinkOrMedia = () => {
+    let url: URL
+    try {
+      url = new URL(linkUrl.trim())
+      if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error('URL inválida')
+    } catch {
+      setLinkError('Introduce una URL válida que comience con http:// o https://.')
+      return
+    }
+
+    const embedUrl = getNewsEmbedUrl(url.href)
+    const path = url.pathname.toLowerCase()
+    const mediaType = /\.(mp3|wav|ogg|m4a|aac|flac)$/.test(path)
+      ? 'audio'
+      : /\.(mp4|webm|ogv|mov|m4v)$/.test(path)
+        ? 'video'
+        : null
+    const hasMediaPlayer = Boolean(embedUrl || mediaType)
+    restoreSelection()
+    const selection = window.getSelection()
+    const editor = editorRef.current
+    const range = selection?.rangeCount && editor?.contains(selection.anchorNode)
+      ? selection.getRangeAt(0)
+      : null
+    const element = embedUrl
+      ? document.createElement('iframe')
+      : mediaType
+        ? document.createElement(mediaType)
+        : document.createElement('a')
+    if (mediaType) {
+      element.setAttribute('src', url.href)
+      element.setAttribute('controls', '')
+    } else if (embedUrl) {
+      element.setAttribute('src', embedUrl)
+      element.setAttribute('title', 'Reproductor de video')
+      element.setAttribute('allow', 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share')
+      element.setAttribute('allowfullscreen', '')
+      element.setAttribute('loading', 'lazy')
+    } else {
+      element.setAttribute('href', url.href)
+      if (range && !range.collapsed) {
+        element.append(range.extractContents())
+      } else {
+        element.textContent = url.href
+      }
+    }
+
+    if (range && selection) {
+      range.deleteContents()
+      range.insertNode(element)
+      if (hasMediaPlayer) {
+        const lineBreak = document.createElement('br')
+        range.setStartAfter(element)
+        range.insertNode(lineBreak)
+        range.setStartAfter(lineBreak)
+      } else {
+        range.setStartAfter(element)
+      }
+      range.collapse(true)
+      selection.removeAllRanges()
+      selection.addRange(range)
+    } else {
+      editor?.append(element)
+    }
+
+    savedRangeRef.current = selection?.rangeCount ? selection.getRangeAt(0).cloneRange() : null
+    emitChange()
+    setLinkUrl('')
+    setLinkError('')
+    setLinkDialogOpen(false)
+  }
+
   return (
     <>
       <div className="overflow-hidden rounded-2xl border border-input focus-within:border-violet-500 focus-within:ring-2 focus-within:ring-violet-500/20">
@@ -171,8 +248,10 @@ export default function NewsRichTextEditor({ value, onChange }: NewsRichTextEdit
           <option value="32px">Muy grande</option>
         </select>
         <ToolbarButton label="Insertar enlace" icon={<Link2 className="h-4 w-4" />} onClick={() => {
-          const url = window.prompt('Introduce la dirección del enlace:')
-          if (url) runCommand('createLink', url)
+          saveSelection()
+          setLinkUrl('')
+          setLinkError('')
+          setLinkDialogOpen(true)
         }} />
           <ToolbarButton
             label="Biblioteca de imágenes"
@@ -197,7 +276,7 @@ export default function NewsRichTextEditor({ value, onChange }: NewsRichTextEdit
         />
         <p className="border-t px-4 py-2 text-xs text-muted-foreground">Puedes dar formato al texto y subir imágenes de hasta 5 MB.</p>
       </div>
-      <NewsImagePicker
+      <ImagePicker
         open={imagePickerOpen}
         onClose={() => setImagePickerOpen(false)}
         onSelect={(url) => {
@@ -205,6 +284,38 @@ export default function NewsRichTextEditor({ value, onChange }: NewsRichTextEdit
           setImagePickerOpen(false)
         }}
       />
+      <Dialog
+        open={linkDialogOpen}
+        title="Agregar enlace o medio"
+        description="Pega la URL. Se admiten archivos directos, YouTube, Vimeo, Dailymotion, publicaciones y reels de Instagram, y videos o publicaciones de Facebook compatibles."
+        confirmText="Insertar"
+        onClose={() => setLinkDialogOpen(false)}
+        onConfirm={insertLinkOrMedia}
+      >
+        <div className="space-y-2">
+          <label htmlFor="news-link-url" className="text-sm font-medium">URL</label>
+          <Input
+            id="news-link-url"
+            type="url"
+            value={linkUrl}
+            autoFocus
+            placeholder="https://ejemplo.com/archivo.mp4"
+            aria-invalid={Boolean(linkError)}
+            aria-describedby={linkError ? 'news-link-error' : undefined}
+            onChange={(event) => {
+              setLinkUrl(event.target.value)
+              setLinkError('')
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault()
+                insertLinkOrMedia()
+              }
+            }}
+          />
+          {linkError && <p id="news-link-error" className="text-sm text-destructive" role="alert">{linkError}</p>}
+        </div>
+      </Dialog>
     </>
   )
 }

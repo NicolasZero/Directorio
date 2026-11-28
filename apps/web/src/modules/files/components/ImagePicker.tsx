@@ -1,21 +1,21 @@
 import { useEffect, useState } from 'react'
 import { ImagePlus, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { uploadNewsImage } from '../utils/uploadNewsImage'
+import { uploadImage } from '../utils/uploadImage'
 
-type NewsImage = {
+type ImageItem = {
   url: string
   updatedAt: string
 }
 
-type NewsImagePickerProps = {
+type ImagePickerProps = {
   open: boolean
   onClose: () => void
   onSelect: (url: string) => void
 }
 
-export default function NewsImagePicker({ open, onClose, onSelect }: NewsImagePickerProps) {
-  const [images, setImages] = useState<NewsImage[]>([])
+export default function ImagePicker({ open, onClose, onSelect }: ImagePickerProps) {
+  const [images, setImages] = useState<ImageItem[]>([])
   const [loading, setLoading] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState('')
@@ -28,7 +28,7 @@ export default function NewsImagePicker({ open, onClose, onSelect }: NewsImagePi
       setLoading(true)
       setError('')
       try {
-        const response = await fetch('/api/news/images')
+        const response = await fetch('/api/files/images')
         const result = await response.json()
         if (!response.ok) throw new Error(result?.error || 'No se pudieron cargar las imágenes.')
         if (!cancelled) setImages(result.data ?? [])
@@ -60,7 +60,7 @@ export default function NewsImagePicker({ open, onClose, onSelect }: NewsImagePi
     setError('')
     setUploading(true)
     try {
-      const url = await uploadNewsImage(file)
+      const url = await uploadImage(file)
       onSelect(url)
     } catch (uploadError) {
       setError(uploadError instanceof Error ? uploadError.message : 'No se pudo subir la imagen.')
@@ -81,12 +81,12 @@ export default function NewsImagePicker({ open, onClose, onSelect }: NewsImagePi
       <section
         role="dialog"
         aria-modal="true"
-        aria-labelledby="news-image-picker-title"
+        aria-labelledby="image-picker-title"
         className="flex max-h-[85vh] w-full max-w-3xl flex-col rounded-2xl border bg-background p-5 shadow-2xl"
       >
         <header className="mb-4 flex items-start justify-between gap-4">
           <div>
-            <h2 id="news-image-picker-title" className="text-xl font-semibold">Biblioteca de imágenes</h2>
+            <h2 id="image-picker-title" className="text-xl font-semibold">Biblioteca de imágenes</h2>
             <p className="mt-1 text-sm text-muted-foreground">Selecciona una imagen existente o sube una nueva.</p>
           </div>
           <Button type="button" variant="ghost" size="icon" aria-label="Cerrar" onClick={onClose} disabled={uploading}>

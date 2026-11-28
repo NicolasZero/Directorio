@@ -34,6 +34,7 @@ const Navbar = () => {
         { name: "Usuarios", path: "/admin/usuarios" },
         { name: "Aprendizaje", path: "/admin/clases" },
         { name: "Noticias", path: "/admin/noticias" },
+        { name: "Archivos", path: "/admin/archivos" },
         { name: "Descripción", path: "/admin/about" }
     ];
 
