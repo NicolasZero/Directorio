@@ -159,11 +159,11 @@ export default function NewsDetail() {
           )}
           <span className="text-sm text-muted-foreground">{formatNewsDate(news.published_at)}</span>
         </div>
-        <h1 className="text-3xl font-bold md:text-5xl">{news.title}</h1>
-        <p className="text-xl text-muted-foreground">{news.summary}</p>
         {news.image && (
           <img src={news.image} alt="" className="max-h-128 w-full rounded-2xl object-cover" />
         )}
+        <h1 className="text-3xl font-bold md:text-5xl">{news.title}</h1>
+        {/* <p className="text-xl text-muted-foreground">{news.summary}</p> */}
         <NewsImageCarousel images={news.carousel_images ?? []} />
         <div
           className="news-content whitespace-pre-line text-base leading-8 text-foreground"

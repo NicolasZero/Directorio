@@ -1,19 +1,17 @@
 const maxImageSize = 5 * 1024 * 1024
 const supportedImageTypes = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif'])
-const imageExtensions: Record<string, string> = {
-  'image/jpeg': 'jpg',
-  'image/png': 'png',
-  'image/webp': 'webp',
-  'image/gif': 'gif',
-}
 
-async function readImage(file: File) {
+export function validateImageFile(file: File) {
   if (!supportedImageTypes.has(file.type)) {
     throw new Error('Elige una imagen JPG, PNG, WEBP o GIF.')
   }
   if (file.size > maxImageSize) {
     throw new Error('La imagen debe pesar 5 MB o menos.')
   }
+}
+
+async function readImage(file: File) {
+  validateImageFile(file)
 
   const dataUrl = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader()
@@ -54,11 +52,6 @@ export async function uploadImage(file: File) {
 }
 
 export async function replaceImage(filename: string, file: File) {
-  const expectedExtension = filename.split('.').pop()
-  if (!expectedExtension || imageExtensions[file.type] !== expectedExtension) {
-    throw new Error('La nueva imagen debe ser del mismo formato que la original para conservar el nombre y la URL.')
-  }
-
   await sendImageRequest(`/api/files/images/${encodeURIComponent(filename)}`, 'PUT', file)
 }
 

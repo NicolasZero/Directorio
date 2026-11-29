@@ -17,7 +17,7 @@ function Auth() {
   }, [status, navigate]);
 
   return (
-    <div className="min-h-screen bg-linear-to-br from-violet-100 dark:from-violet-950/50 via-white dark:via-black to-violet-100/50 dark:to-violet-950/50 py-6 px-4 md:px-6 md:py-12 mx-auto flex flex-col md:flex-row items-center md:gap-12">
+    <div className="min-h-screen bg-linear-to-br from-violet-300 dark:from-violet-950/50 via-white dark:via-black to-violet-300/50 dark:to-violet-950/50 py-6 px-4 md:px-6 md:py-12 mx-auto flex flex-col md:flex-row items-center md:gap-12">
       <section className="absolute top-4 right-4">
         <ModeToggle />
       </section>

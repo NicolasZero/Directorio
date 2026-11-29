@@ -1,5 +1,5 @@
 import { lstat, mkdir, readFile, readdir, stat, unlink, writeFile } from 'node:fs/promises'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import sharp from 'sharp'
@@ -37,7 +37,7 @@ function parseImageData(image) {
     return { error: 'La imagen es inválida o supera el máximo de 5 MB.' }
   }
 
-  return { buffer, imageType }
+  return { buffer }
 }
 
 function convertToWebp(buffer) {
@@ -118,15 +118,28 @@ export async function getImage(request, reply) {
     }
 
     const image = await readFile(imagePath)
+    const etag = `"${createHash('sha256').update(image).digest('hex')}"`
     const contentType = imageTypes['image/webp'].signature(image)
       ? 'image/webp'
       : Object.entries(imageTypes).find(([, type]) => type.extension === match[1])?.[0]
 
-    return reply
-      .header('Content-Type', contentType)
+    const imageReply = reply
+      .header('ETag', etag)
       .header('Cache-Control', 'no-cache')
       .header('X-Content-Type-Options', 'nosniff')
-      .send(image)
+
+    const ifNoneMatch = request.headers['if-none-match']
+    if (
+      typeof ifNoneMatch === 'string' &&
+      ifNoneMatch.split(',').some((candidate) => {
+        const tag = candidate.trim()
+        return tag === '*' || tag.replace(/^W\//, '') === etag
+      })
+    ) {
+      return imageReply.code(304).send()
+    }
+
+    return imageReply.header('Content-Type', contentType).send(image)
   } catch (error) {
     request.log.error(error)
     return reply.code(500).send({ status: 'failed', error: 'No se pudo cargar la imagen.' })
@@ -169,13 +182,6 @@ export async function replaceImage(request, reply) {
   if (parsedImage.error) {
     return reply.code(400).send({ status: 'BAD_REQUEST', error: parsedImage.error })
   }
-  if (filename.split('.').pop() !== parsedImage.imageType.extension) {
-    return reply.code(400).send({
-      status: 'BAD_REQUEST',
-      error: 'La nueva imagen debe ser del mismo formato para conservar el nombre y la URL.',
-    })
-  }
-
   try {
     const imagePath = await findImagePath(filename)
     if (!imagePath) {

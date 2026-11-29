@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { ImagePlus, RefreshCw, Replace, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
-import { deleteImage, replaceImage, uploadImage } from '../utils/uploadImage'
+import ImageCropDialog from '../components/ImageCropDialog'
+import { deleteImage, replaceImage, uploadImage, validateImageFile } from '../utils/uploadImage'
 
 type ImageItem = {
   url: string
@@ -12,6 +13,10 @@ type ImageItem = {
 type PendingAction =
   | { type: 'replace'; filename: string; file: File }
   | { type: 'delete'; image: ImageItem; filename: string }
+
+type PendingCrop =
+  | { type: 'upload'; file: File }
+  | { type: 'replace'; filename: string; file: File }
 
 async function requestImages(): Promise<ImageItem[]> {
   const response = await fetch('/api/files/images')
@@ -26,6 +31,7 @@ export default function FileManager() {
   const [uploading, setUploading] = useState(false)
   const [busyFilename, setBusyFilename] = useState<string | null>(null)
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null)
+  const [pendingCrop, setPendingCrop] = useState<PendingCrop | null>(null)
   const [error, setError] = useState('')
 
   const fetchImages = useCallback(async () => {
@@ -60,23 +66,48 @@ export default function FileManager() {
     }
   }, [])
 
-  const handleUpload = async (file?: File) => {
+  const handleUpload = (file?: File) => {
     if (!file) return
-    setUploading(true)
-    setError('')
     try {
-      await uploadImage(file)
-      await fetchImages()
-    } catch (uploadError) {
-      setError(uploadError instanceof Error ? uploadError.message : 'No se pudo subir la imagen.')
-    } finally {
-      setUploading(false)
+      validateImageFile(file)
+      setError('')
+      setPendingCrop({ type: 'upload', file })
+    } catch (validationError) {
+      setError(validationError instanceof Error ? validationError.message : 'No se pudo procesar la imagen.')
     }
   }
 
   const handleReplace = (filename: string, file?: File) => {
     if (!file) return
-    setPendingAction({ type: 'replace', filename, file })
+    try {
+      validateImageFile(file)
+      setError('')
+      setPendingCrop({ type: 'replace', filename, file })
+    } catch (validationError) {
+      setError(validationError instanceof Error ? validationError.message : 'No se pudo procesar la imagen.')
+    }
+  }
+
+  const handleCrop = async (file: File) => {
+    if (!pendingCrop) return
+    if (pendingCrop.type === 'replace') {
+      setPendingAction({ type: 'replace', filename: pendingCrop.filename, file })
+      setPendingCrop(null)
+      return
+    }
+
+    setUploading(true)
+    setError('')
+    try {
+      await uploadImage(file)
+      await fetchImages()
+      setPendingCrop(null)
+    } catch (uploadError) {
+      setError(uploadError instanceof Error ? uploadError.message : 'No se pudo subir la imagen.')
+      throw uploadError
+    } finally {
+      setUploading(false)
+    }
   }
 
   const handleDelete = (image: ImageItem) => {
@@ -137,7 +168,7 @@ export default function FileManager() {
         {images.length} imagen{images.length === 1 ? '' : 'es'} · JPG, PNG, WEBP o GIF, hasta 5 MB
       </p>
       <p className="mb-4 text-xs text-muted-foreground">
-        Al reemplazar una imagen, el archivo nuevo debe tener el mismo formato para conservar su nombre y URL.
+        Al reemplazar una imagen se conservarán su nombre y URL, independientemente del formato del archivo nuevo.
       </p>
 
       {error && <p className="mb-4 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive" role="alert">{error}</p>}
@@ -151,9 +182,9 @@ export default function FileManager() {
             <article key={image.url} className="overflow-hidden rounded-xl border bg-card shadow-sm">
               <img src={image.url} alt="" className="aspect-square w-full object-cover" loading="lazy" />
               <div className="space-y-1 p-3">
-                <p className="truncate text-xs font-medium" title={image.url.split('/').pop()}>
+                {/* <p className="truncate text-xs font-medium" title={image.url.split('/').pop()}>
                   {image.url.split('/').pop()}
-                </p>
+                </p> */}
                 <p className="text-xs text-muted-foreground">{new Date(image.updatedAt).toLocaleDateString('es')}</p>
                 <div className="flex gap-2 pt-2">
                   <label className="inline-flex h-9 flex-1 cursor-pointer items-center justify-center gap-1 rounded-md border px-2 text-xs font-medium hover:bg-accent">
@@ -200,6 +231,14 @@ export default function FileManager() {
         onConfirm={handleConfirmAction}
         loading={busyFilename !== null}
       />
+      {pendingCrop && (
+        <ImageCropDialog
+          open
+          file={pendingCrop.file}
+          onCancel={() => setPendingCrop(null)}
+          onCrop={handleCrop}
+        />
+      )}
     </section>
   )
 }
