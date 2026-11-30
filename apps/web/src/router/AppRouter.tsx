@@ -14,7 +14,7 @@ const CourseDetail = React.lazy(() => import('../modules/classes/page/classesDet
 const NewsList = React.lazy(() => import('../modules/news/page/newsList.tsx'))
 const NewsDetail = React.lazy(() => import('../modules/news/page/newsDetail.tsx'))
 const About = React.lazy(() => import('../modules/about/page/about.tsx'))
-const Denounce = React.lazy(() => import('../modules/denounce/page/denounceForm.tsx'))
+const Denounce = React.lazy(() => import('../modules/denounce/page/denounce.tsx'))
 const NotFound = React.lazy(() => import('@/components/not-found.tsx'))
 
 // Private routes
