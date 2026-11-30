@@ -5,6 +5,7 @@ export type NewsEntry = {
   content: string
   category: string
   image: string | null
+  carousel_images?: string[] | null
   status: 'Borrador' | 'Publicado'
   published_at: string | null
   created_at?: string

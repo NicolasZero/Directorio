@@ -173,6 +173,28 @@
     @apply my-5 h-auto max-w-full rounded-xl;
   }
 
+  .news-content video,
+  .news-editor video {
+    @apply my-5 block h-auto max-w-full rounded-xl;
+  }
+
+  .news-content audio,
+  .news-editor audio {
+    @apply my-5 block w-full max-w-full;
+  }
+
+  .news-content iframe,
+  .news-editor iframe {
+    @apply my-5 block aspect-video w-full max-w-full rounded-xl border-0;
+  }
+
+  .news-content iframe[data-embed-provider="instagram"],
+  .news-editor iframe[data-embed-provider="instagram"],
+  .news-content iframe[data-embed-provider="facebook-post"],
+  .news-editor iframe[data-embed-provider="facebook-post"] {
+    @apply h-[650px] aspect-auto;
+  }
+
   html {
     @apply font-sans;
   }
