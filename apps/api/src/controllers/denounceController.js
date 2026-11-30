@@ -25,6 +25,7 @@ const knowsAggressorOptions = ['Sí, lo conozco', 'No lo conozco', 'No puedo dec
 const livesTogetherOptions = ['Sí, vivimos juntos', 'No vivimos juntos']
 const weaponsOrThreatsOptions = ['Sí, tiene armas o me ha amenazado', 'No']
 const safetyOptions = ['Sí, estoy a salvo', 'Tengo miedo y estoy en peligro']
+const denounceStatuses = ['En espera', 'En proceso', 'Atendido']
 
 const isOneOf = (value, options) => typeof value === 'string' && options.includes(value)
 
@@ -208,5 +209,55 @@ export const getDenounceStatus = async (request, reply) => {
   } catch (error) {
     console.error(error)
     return reply.code(500).send({ status: 'failed', error: 'No se pudo consultar el estado del caso.' })
+  }
+}
+
+export const getDenounces = async (request, reply) => {
+  try {
+    const result = await query(
+      `SELECT case_code, status, form_data, created_at, updated_at
+       FROM denounce_cases
+       ORDER BY created_at DESC, case_code`
+    )
+
+    return reply.code(200).send({ status: 'OK', data: result.rows })
+  } catch (error) {
+    console.error(error)
+    return reply.code(500).send({ status: 'failed', error: 'No se pudieron cargar las denuncias.' })
+  }
+}
+
+export const updateDenounceStatus = async (request, reply) => {
+  const { caseCode } = request.params || {}
+  const { status } = request.body || {}
+
+  if (
+    typeof caseCode !== 'string' ||
+    !/^[0-9A-F]{16}$/i.test(caseCode) ||
+    !denounceStatuses.includes(status)
+  ) {
+    return reply.code(400).send({
+      status: 'BAD_REQUEST',
+      error: 'El código de caso o el estado seleccionado no es válido.',
+    })
+  }
+
+  try {
+    const result = await query(
+      `UPDATE denounce_cases
+       SET status = $2, updated_at = NOW()
+       WHERE case_code = $1
+       RETURNING case_code, status, updated_at`,
+      [caseCode.toUpperCase(), status]
+    )
+
+    if (result.rowCount === 0) {
+      return reply.code(404).send({ status: 'NOT_FOUND', error: 'No se encontró el caso indicado.' })
+    }
+
+    return reply.code(200).send({ status: 'OK', data: result.rows[0] })
+  } catch (error) {
+    console.error(error)
+    return reply.code(500).send({ status: 'failed', error: 'No se pudo actualizar el estado del caso.' })
   }
 }

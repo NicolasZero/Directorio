@@ -29,13 +29,15 @@ const Navbar = () => {
     ];
 
     const adminLinks = [
-        { name: "Panel principal", path: "/admin/inicio" },
-        { name: "Directorio", path: "/admin/directorio" },
-        { name: "Usuarios", path: "/admin/usuarios" },
-        { name: "Aprendizaje", path: "/admin/clases" },
-        { name: "Noticias", path: "/admin/noticias" },
-        { name: "Descripción", path: "/admin/about" }
+        { name: "Panel principal", path: "/admin/inicio", adminOnly: false },
+        { name: "Directorio", path: "/admin/directorio", adminOnly: false },
+        { name: "Usuarios", path: "/admin/usuarios", adminOnly: false },
+        { name: "Aprendizaje", path: "/admin/clases", adminOnly: false },
+        { name: "Noticias", path: "/admin/noticias", adminOnly: false },
+        { name: "Descripción", path: "/admin/about", adminOnly: false },
+        { name: "Denuncias", path: "/admin/denuncias", adminOnly: true },
     ];
+    const visibleAdminLinks = adminLinks.filter((link) => !link.adminOnly || user?.role === 'Administrador')
 
     const isAdmin = status === 'authenticated' ? true : false;
 
@@ -77,7 +79,7 @@ const Navbar = () => {
                                     </button>
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent>
-                                    {adminLinks.map((link) => (
+                                    {visibleAdminLinks.map((link) => (
                                         <DropdownMenuItem key={link.path} asChild>
                                             <NavLink to={link.path}>{link.name}</NavLink>
                                         </DropdownMenuItem>
@@ -135,7 +137,7 @@ const Navbar = () => {
                                         </button>
                                     </DropdownMenuTrigger>
                                     <DropdownMenuContent>
-                                        {adminLinks.map((link) => (
+                                        {visibleAdminLinks.map((link) => (
                                             <DropdownMenuItem key={link.path} onClick={() => setIsOpen(false)}>
                                                 <NavLink to={link.path}>{link.name}</NavLink>
                                             </DropdownMenuItem>
