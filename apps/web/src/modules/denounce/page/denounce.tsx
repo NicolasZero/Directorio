@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type SubmitEvent } from 'react'
 import {
   AlertCircle,
   ArrowLeft,
@@ -12,7 +12,8 @@ import {
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import DenounceForm, { QuickExitButton } from './denounceForm'
+import DenounceForm from './denounceForm'
+import { QuickExitButton } from '../components/quickExitButton'
 import { Badge } from '@/components/ui/badge'
 
 type View = 'home' | 'form' | 'lookup'
@@ -47,7 +48,7 @@ export default function Denounce() {
   const [lookupError, setLookupError] = useState('')
   const [isSearching, setIsSearching] = useState(false)
 
-  const handleLookup = async (event: FormEvent<HTMLFormElement>) => {
+  const handleLookup = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault()
 
     const normalizedCode = caseCode.trim().toUpperCase()

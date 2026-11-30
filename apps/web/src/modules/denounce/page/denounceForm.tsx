@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { useLocations } from '@/modules/directory/hooks/useLocations'
 import type {DenounceFormData } from '@/modules/denounce/types/denounce'
+import { QuickExitButton } from '../components/quickExitButton'
 
 
 type FormResponse = {
@@ -162,20 +163,7 @@ function isRecord(value: unknown): value is FormResponse {
     return typeof value === 'object' && value !== null
 }
 
-export function QuickExitButton() {
-    return (
-        <button
-            type="button"
-            className="fixed right-4 top-4 z-100 inline-flex min-h-11 items-center gap-2 rounded-full bg-red-700 px-4 text-sm font-semibold text-white shadow-lg ring-1 ring-white/70 transition-colors hover:bg-red-800 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-red-300"
-            aria-label="Salir rápidamente e ir a Google"
-            title="Salir de esta página e ir a Google"
-            onClick={() => window.location.replace('https://www.google.com')}
-        >
-            <LogOut aria-hidden="true" className="size-4" />
-            <span>Salir</span>
-        </button>
-    )
-}
+
 
 export default function DenounceForm() {
     const [form, setForm] = useState(initialForm)
