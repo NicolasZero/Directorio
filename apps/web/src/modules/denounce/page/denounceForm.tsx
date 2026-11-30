@@ -1,38 +1,12 @@
 import { useState, type SubmitEvent, type ReactNode } from 'react'
-import { AlertCircle, ArrowLeft, ArrowRight, CheckCircle2, LoaderCircle, ShieldCheck } from 'lucide-react'
+import { AlertCircle, ArrowLeft, ArrowRight, CheckCircle2, LoaderCircle, LogOut, ShieldCheck } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { useLocations } from '@/modules/directory/hooks/useLocations'
+import type {DenounceFormData } from '@/modules/denounce/types/denounce'
 
-type Identification = 'datos' | 'sin-cedula' | 'anonimo'
-
-type DenounceFormData = {
-    identification: Identification | ''
-    documentType: 'V' | 'E'
-    documentNumber: string
-    name: string
-    age: string
-    state: string
-    municipality: string
-    parish: string
-    reference: string
-    phone: string
-    email: string
-    safeToCall: boolean | null
-    safeWhatsapp: boolean | null
-    safeTimes: string[]
-    situations: string[]
-    relationship: string
-    knowsAggressor: string
-    aggressorName: string
-    livesTogether: string
-    weaponsOrThreats: string
-    childrenAtHome: string
-    isSafeNow: string
-    details: string
-}
 
 type FormResponse = {
     data?: {
@@ -188,6 +162,21 @@ function isRecord(value: unknown): value is FormResponse {
     return typeof value === 'object' && value !== null
 }
 
+export function QuickExitButton() {
+    return (
+        <button
+            type="button"
+            className="fixed right-4 top-4 z-100 inline-flex min-h-11 items-center gap-2 rounded-full bg-red-700 px-4 text-sm font-semibold text-white shadow-lg ring-1 ring-white/70 transition-colors hover:bg-red-800 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-red-300"
+            aria-label="Salir rápidamente e ir a Google"
+            title="Salir de esta página e ir a Google"
+            onClick={() => window.location.replace('https://www.google.com')}
+        >
+            <LogOut aria-hidden="true" className="size-4" />
+            <span>Salir</span>
+        </button>
+    )
+}
+
 export default function DenounceForm() {
     const [form, setForm] = useState(initialForm)
     const [step, setStep] = useState(0)
@@ -326,6 +315,7 @@ export default function DenounceForm() {
         return (
             <Card className="mx-auto max-w-2xl border-emerald-200">
                 <CardContent className="space-y-5 p-6 text-center sm:p-10">
+                    <QuickExitButton />
                     <CheckCircle2 aria-hidden="true" className="mx-auto size-14 text-emerald-600" />
                     <h1 className="text-2xl font-bold">Recibimos tu solicitud</h1>
                     <p className="text-muted-foreground">
@@ -352,6 +342,7 @@ export default function DenounceForm() {
     return (
         <Card className="mx-auto max-w-3xl">
             <CardContent className="space-y-7 p-5 sm:p-8">
+                <QuickExitButton />
                 <header className="space-y-4">
                     <div className="flex items-start gap-3 rounded-xl border border-primary/20 bg-primary/5 p-4">
                         <ShieldCheck aria-hidden="true" className="mt-0.5 size-6 shrink-0 text-primary" />

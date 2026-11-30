@@ -12,7 +12,8 @@ import {
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import DenounceForm from './denounceForm'
+import DenounceForm, { QuickExitButton } from './denounceForm'
+import { Badge } from '@/components/ui/badge'
 
 type View = 'home' | 'form' | 'lookup'
 type CaseStatus = {
@@ -105,11 +106,16 @@ export default function Denounce() {
 
   return (
     <>
+      {view !== 'form' && <QuickExitButton />}
+
       <section className="bg-linear-to-br from-violet-100 via-white to-violet-100/50 px-4 py-10 dark:from-violet-950/80 dark:via-black dark:to-violet-950/30">
         <div className="container mx-auto max-w-3xl text-center">
-          <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
-            <ShieldCheck aria-hidden="true" className="size-6" />
-          </div>
+          {/* <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary"> */}
+            <Badge variant="outline" className="mb-4 bg-violet-100 text-violet-700 dark:bg-violet-900 dark:text-violet-50">
+            <ShieldCheck aria-hidden="true" className="mr-1 h-3 w-3" />
+            Seguridad
+          </Badge>
+          {/* </div> */}
           <h1 className="text-3xl font-bold md:text-5xl">Denuncia en línea</h1>
           <p className="mt-3 text-lg text-muted-foreground">
             Comparte lo que estás viviendo o consulta el estado de un caso que ya registraste.
