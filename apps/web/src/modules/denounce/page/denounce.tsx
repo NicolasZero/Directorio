@@ -141,7 +141,7 @@ export default function Denounce() {
 
         {view === 'home' && (
           <>
-            <div className="flex items-start gap-3 rounded-xl border border-primary/20 bg-primary/5 p-4">
+            <section className="flex items-start gap-3 rounded-xl border border-primary/20 bg-primary/5 p-4">
               <ShieldCheck aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-primary" />
               <div>
                 <p className="font-semibold">Tu seguridad es lo primero</p>
@@ -150,9 +150,9 @@ export default function Denounce() {
                   busca un lugar seguro y el apoyo de una persona de confianza.
                 </p>
               </div>
-            </div>
+            </section>
 
-            <div className="grid gap-5 md:grid-cols-2">
+            <section className="grid gap-5 md:grid-cols-2">
               <Card className="flex flex-col">
                 <CardHeader>
                   <div className="mb-2 flex size-11 items-center justify-center rounded-lg bg-primary/10 text-primary">
@@ -195,6 +195,16 @@ export default function Denounce() {
                   </Button>
                 </CardContent>
               </Card>
+            </section>
+
+            <div className="flex items-start gap-3 rounded-xl border border-primary/20 bg-primary/5 p-4">
+              <ShieldCheck aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-primary" />
+              <div>
+                <p className="font-semibold">100% Confidencial y Gratuito</p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Tus datos se almacenan bajo estricta reserva de la Ley Orgánica sobre el Derecho de las Mujeres a una Vida Libre de Violencia.
+                </p>
+              </div>
             </div>
           </>
         )}
