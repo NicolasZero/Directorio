@@ -1,11 +1,15 @@
 import type { ReactNode } from 'react'
-import { AlertCircle, Flag, ShieldAlert } from 'lucide-react'
+import { AlertCircle, Flag, ShieldAlert, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import type { useLocations } from '@/modules/directory/hooks/useLocations'
 import type { DenounceFormData } from '@/modules/denounce/types/denounce'
+import { Checkbox } from '@/components/ui/checkbox'
+import { cn } from '@/lib/utils'
 
 type LocationData = Pick<
     ReturnType<typeof useLocations>,
@@ -110,14 +114,16 @@ function ChoiceGroup({
     options,
     value,
     onChange,
+    className,
 }: {
     name: string
     options: string[]
     value: string
     onChange: (value: string) => void
+    className?: string
 }) {
     return (
-        <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3">
+        <div className={cn("grid gap-3 sm:grid-cols-2 md:grid-cols-3", className)}>
             {options.map((option) => (
                 <label key={option} className={radioClass}>
                     <input
@@ -193,27 +199,28 @@ function CheckGroup({
     options,
     value,
     onChange,
+    className,
 }: {
     name: string
     options: string[]
     value: string[]
     onChange: (value: string[]) => void
+    className?: string
 }) {
     const toggleOption = (option: string) => {
         onChange(value.includes(option) ? value.filter((item) => item !== option) : [...value, option])
     }
 
     return (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className={cn("grid gap-3 sm:grid-cols-2 md:grid-cols-3", className)}>
             {options.map((option) => (
                 <label key={option} className={radioClass}>
-                    <input
+                    <Checkbox
                         className="size-5 accent-primary"
-                        type="checkbox"
                         name={name}
                         value={option}
                         checked={value.includes(option)}
-                        onChange={() => toggleOption(option)}
+                        onCheckedChange={() => toggleOption(option)}
                     />
                     <span>{option}</span>
                 </label>
@@ -264,7 +271,7 @@ export function DenounceFormSteps(props: DenounceFormStepsProps) {
 }
 
 function IdentificationStep({ form, updateForm, updateIdentification }: DenounceFormStepsProps) {
-    const isUnderage = /^\d+$/.test(form.age) && Number(form.age) < 17
+    const isUnderage = /^\d+$/.test(form.age) && Number(form.age) < 17 && Number(form.age) > 9
 
     return (
         <div className="space-y-6">
@@ -277,18 +284,18 @@ function IdentificationStep({ form, updateForm, updateIdentification }: Denounce
                         form.identification === 'datos'
                             ? 'Dar mis datos'
                             : form.identification === 'sin-cedula'
-                              ? 'No tengo cédula'
-                              : form.identification === 'anonimo'
-                                ? 'Prefiero no decir'
-                                : ''
+                                ? 'No tengo cédula'
+                                : form.identification === 'anonimo'
+                                    ? 'Prefiero no decir'
+                                    : ''
                     }
                     onChange={(value) =>
                         updateIdentification(
                             value === 'Dar mis datos'
                                 ? 'datos'
                                 : value === 'No tengo cédula'
-                                  ? 'sin-cedula'
-                                  : 'anonimo',
+                                    ? 'sin-cedula'
+                                    : 'anonimo',
                         )
                     }
                 />
@@ -297,15 +304,18 @@ function IdentificationStep({ form, updateForm, updateIdentification }: Denounce
             {form.identification === 'datos' && (
                 <Field label="Documento de identidad" htmlFor="documentNumber">
                     <div className="flex gap-3">
-                        <select
-                            aria-label="Tipo de documento"
-                            className="h-12 rounded-lg border border-input bg-background px-3 text-base"
+                        <Select
                             value={form.documentType}
-                            onChange={(event) => updateForm('documentType', event.target.value as 'V' | 'E')}
+                            onValueChange={(value) => updateForm('documentType', value as 'V' | 'E')}
                         >
-                            <option value="V">V</option>
-                            <option value="E">E</option>
-                        </select>
+                            <SelectTrigger aria-label="Tipo de documento" className="h-12">
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="V">V</SelectItem>
+                                <SelectItem value="E">E</SelectItem>
+                            </SelectContent>
+                        </Select>
                         <Input
                             id="documentNumber"
                             type="number"
@@ -327,6 +337,7 @@ function IdentificationStep({ form, updateForm, updateIdentification }: Denounce
                     <Input
                         id="name"
                         autoComplete="name"
+                        placeholder="Tu nombre o apodo"
                         value={form.name}
                         onChange={(event) => updateForm('name', event.target.value)}
                         className="h-12"
@@ -342,6 +353,7 @@ function IdentificationStep({ form, updateForm, updateIdentification }: Denounce
                         min={10}
                         max={120}
                         inputMode="numeric"
+                        placeholder="Ej.: 25"
                         value={form.age}
                         onChange={(event) => updateForm('age', event.target.value)}
                         className="h-12 max-w-xs"
@@ -392,43 +404,65 @@ function LocationStep({ form, updateForm, locations }: DenounceFormStepsProps) {
                     />
                 )}
             </fieldset>
-            {form.state && (
-                <fieldset className="space-y-3">
-                    <legend className="mb-3 text-base font-semibold">Municipio</legend>
-                    <ChoiceGroup
-                        name="municipality"
-                        options={listMunicipalities[form.state] || []}
-                        value={form.municipality}
-                        onChange={(municipality) => {
-                            updateForm('municipality', municipality)
-                            updateForm('parish', '')
-                        }}
-                    />
-                </fieldset>
-            )}
-            {form.municipality && (
-                <fieldset className="space-y-3">
-                    <legend className="mb-3 text-base font-semibold">Parroquia (opcional)</legend>
-                    <p className="text-sm text-muted-foreground">
-                        Si no la sabes, puedes dejar este espacio sin seleccionar.
-                    </p>
-                    {listParishes[form.state]?.[form.municipality]?.length ? (
-                        <ChoiceGroup
-                            name="parish"
-                            options={listParishes[form.state][form.municipality]}
-                            value={form.parish}
-                            onChange={(parish) => updateForm('parish', parish)}
-                        />
-                    ) : (
-                        <p role="status" className="text-sm text-muted-foreground">
-                            No hay parroquias registradas para este municipio.
+            <div className='grid grid-cols-2 gap-3'>
+
+                {form.state && (
+                    <fieldset className="space-y-3">
+                        <legend className="mb-3 text-base font-semibold">Municipio</legend>
+                        <Select
+                            value={form.municipality}
+                            onValueChange={(municipality) => {
+                                updateForm('municipality', municipality)
+                                updateForm('parish', '')
+                            }}
+                        >
+                            <SelectTrigger aria-label="Municipio" className="h-12 w-full">
+                                <SelectValue placeholder="Selecciona un municipio" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {(listMunicipalities[form.state] || []).map((municipality) => (
+                                    <SelectItem key={municipality} value={municipality}>
+                                        {municipality}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </fieldset>
+                )}
+                {form.municipality && (
+                    <fieldset className="space-y-3">
+                        <legend className="mb-3 text-base font-semibold">Parroquia (opcional)</legend>
+                        {listParishes[form.state]?.[form.municipality]?.length ? (
+                            <Select
+                                value={form.parish}
+                                onValueChange={(parish) => updateForm('parish', parish)}
+                            >
+                                <SelectTrigger aria-label="Parroquia (opcional)" className="h-12 w-full">
+                                    <SelectValue placeholder="Selecciona una parroquia (opcional)" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {listParishes[form.state][form.municipality].map((parish) => (
+                                        <SelectItem key={parish} value={parish}>
+                                            {parish}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        ) : (
+                            <p role="status" className="text-sm text-muted-foreground">
+                                No hay parroquias registradas para este municipio.
+                            </p>
+                        )}
+                        <p className="text-sm text-muted-foreground">
+                            Si no la sabes, puedes dejar este espacio sin seleccionar.
                         </p>
-                    )}
-                </fieldset>
-            )}
+                    </fieldset>
+                )}
+            </div>
             <Field label="Comunidad o punto de referencia (opcional)" htmlFor="reference">
                 <Input
                     id="reference"
+                    placeholder="Ej.: sector, calle o punto de referencia"
                     value={form.reference}
                     onChange={(event) => updateForm('reference', event.target.value)}
                     className="h-12"
@@ -440,12 +474,13 @@ function LocationStep({ form, updateForm, locations }: DenounceFormStepsProps) {
 
 function ContactStep({ form, updateForm }: DenounceFormStepsProps) {
     return (
-        <div className="space-y-6">
-            <Field label="¿Cuál es tu número de teléfono?" htmlFor="phone" hint="Escribe un número donde podamos comunicarnos contigo.">
+        <div className="grid grid-cols-2 gap-4">
+            <Field label="¿Cuál es tu número de teléfono?" htmlFor="phone">
                 <Input
                     id="phone"
                     type="tel"
                     autoComplete="tel"
+                    placeholder="Ej.: 0412 123 4567"
                     value={form.phone}
                     onChange={(event) => updateForm('phone', event.target.value)}
                     className="h-12"
@@ -456,30 +491,47 @@ function ContactStep({ form, updateForm }: DenounceFormStepsProps) {
                     id="email"
                     type="email"
                     autoComplete="email"
+                    placeholder="Ej.: nombre@correo.com"
                     value={form.email}
                     onChange={(event) => updateForm('email', event.target.value)}
                     className="h-12"
                 />
             </Field>
-            <fieldset className="space-y-3">
-                <legend className="mb-3 text-base font-semibold">¿Es seguro llamarte por teléfono?</legend>
-                <ChoiceGroup
-                    name="safeToCall"
-                    options={['Sí', 'No']}
-                    value={form.safeToCall === null ? '' : form.safeToCall ? 'Sí' : 'No'}
-                    onChange={(value) => updateForm('safeToCall', value === 'Sí')}
-                />
+            <fieldset>
+                <legend className="text-base font-semibold">¿Es seguro llamarte por teléfono?</legend>
+                <div className="flex min-h-12 items-center justify-start gap-4">
+                    <span id="safeToCallStatus" className="text-primary">
+                        {form.safeToCall === null ? 'Sin responder' : form.safeToCall ? 'Sí' : 'No'}
+                    </span>
+                    <Switch
+                        aria-label="¿Es seguro llamarte por teléfono?"
+                        aria-describedby="safeToCallStatus"
+                        checked={form.safeToCall === true}
+                        onCheckedChange={(checked) => updateForm('safeToCall', checked)}
+                    />
+                </div>
+                <span className='text-sm text-muted-foreground'>
+                    Desactívalo si la persona agresora revisa tus llamadas.
+                </span>
             </fieldset>
-            <fieldset className="space-y-3">
-                <legend className="mb-3 text-base font-semibold">¿Es seguro escribirte por WhatsApp?</legend>
-                <ChoiceGroup
-                    name="safeWhatsapp"
-                    options={['Sí', 'No']}
-                    value={form.safeWhatsapp === null ? '' : form.safeWhatsapp ? 'Sí' : 'No'}
-                    onChange={(value) => updateForm('safeWhatsapp', value === 'Sí')}
-                />
+            <fieldset>
+                <legend className="text-base font-semibold">¿Es seguro escribirte por WhatsApp?</legend>
+                <div className="flex min-h-12 items-center justify-start gap-4">
+                    <span id="safeWhatsappStatus" className="text-primary">
+                        {form.safeWhatsapp === null ? 'Sin responder' : form.safeWhatsapp ? 'Sí' : 'No'}
+                    </span>
+                    <Switch
+                        aria-label="¿Es seguro escribirte por WhatsApp?"
+                        aria-describedby="safeWhatsappStatus"
+                        checked={form.safeWhatsapp === true}
+                        onCheckedChange={(checked) => updateForm('safeWhatsapp', checked)}
+                    />
+                </div>
+                <span className='text-sm text-muted-foreground'>
+                    Nos comunicaremos discretamente por mensaje de texto.
+                </span>
             </fieldset>
-            <fieldset className="space-y-3">
+            <fieldset className="space-y-3 col-span-full">
                 <legend className="mb-3 text-base font-semibold">¿En qué momento del día es más seguro contactarte?</legend>
                 <CheckGroup
                     name="safeTimes"
@@ -502,6 +554,7 @@ function SituationStep({ form, updateForm }: DenounceFormStepsProps) {
                 name="situations"
                 options={situations}
                 value={form.situations}
+                className='md:grid-cols-2'
                 onChange={(value) => updateForm('situations', value)}
             />
         </fieldset>
@@ -533,6 +586,7 @@ function SafetyStep({ form, updateForm, updateKnowsAggressor }: DenounceFormStep
                 <Field label="¿Cuál es su nombre o apodo?" htmlFor="aggressorName">
                     <Input
                         id="aggressorName"
+                        placeholder="Nombre o apodo"
                         value={form.aggressorName}
                         onChange={(event) => updateForm('aggressorName', event.target.value)}
                         className="h-12"
@@ -543,6 +597,7 @@ function SafetyStep({ form, updateForm, updateKnowsAggressor }: DenounceFormStep
                 <legend className="mb-3 text-base font-semibold">¿Viven en la misma casa?</legend>
                 <ChoiceGroup
                     name="livesTogether"
+                    className='md:grid-cols-2'
                     options={['Sí, vivimos juntos', 'No vivimos juntos']}
                     value={form.livesTogether}
                     onChange={(value) => updateForm('livesTogether', value)}
@@ -554,7 +609,8 @@ function SafetyStep({ form, updateForm, updateKnowsAggressor }: DenounceFormStep
                 </legend>
                 <ChoiceGroup
                     name="weaponsOrThreats"
-                    options={['Sí, tiene armas o me ha amenazado', 'No']}
+                    className='md:grid-cols-2'
+                    options={['Sí, tiene armas o me ha amenazado', 'No tiene armas']}
                     value={form.weaponsOrThreats}
                     onChange={(value) => updateForm('weaponsOrThreats', value)}
                 />
@@ -568,6 +624,7 @@ function SafetyStep({ form, updateForm, updateKnowsAggressor }: DenounceFormStep
                     type="number"
                     min={0}
                     inputMode="numeric"
+                    placeholder="Ej.: 2"
                     value={form.childrenAtHome}
                     onChange={(event) => updateForm('childrenAtHome', event.target.value)}
                     className="h-12 max-w-xs"
@@ -577,7 +634,8 @@ function SafetyStep({ form, updateForm, updateKnowsAggressor }: DenounceFormStep
                 <legend className="mb-3 text-base font-semibold">¿Estás en un lugar seguro ahora?</legend>
                 <ChoiceGroup
                     name="isSafeNow"
-                    options={['Sí, estoy a salvo', 'Tengo miedo y estoy en peligro']}
+                    className='md:grid-cols-2'
+                    options={['Sí, estoy a salvo', 'No, yo tengo miedo y estoy en peligro']}
                     value={form.isSafeNow}
                     onChange={(value) => updateForm('isSafeNow', value)}
                 />
@@ -612,6 +670,7 @@ function DetailsStep({
                         className="h-auto min-h-10 whitespace-normal text-left"
                         onClick={() => addSupportRequest(request.text)}
                     >
+                        <Plus />
                         {request.label}
                     </Button>
                 ))}
