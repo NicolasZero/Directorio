@@ -153,7 +153,7 @@ export default function Denounce() {
             </section>
 
             <section className="grid gap-5 md:grid-cols-2">
-              <Card className="flex flex-col">
+              <Card className="flex flex-col border-b-4 transition-colors has-[button:hover]:border-primary has-[button:hover]:bg-primary/10">
                 <CardHeader>
                   <div className="mb-2 flex size-11 items-center justify-center rounded-lg bg-primary/10 text-primary">
                     <FilePlus2 aria-hidden="true" className="size-5" />
@@ -172,7 +172,7 @@ export default function Denounce() {
                 </CardContent>
               </Card>
 
-              <Card className="flex flex-col">
+              <Card className="flex flex-col border-b-4 transition-colors has-[button:hover]:border-primary has-[button:hover]:bg-primary/10">
                 <CardHeader>
                   <div className="mb-2 flex size-11 items-center justify-center rounded-lg bg-primary/10 text-primary">
                     <Search aria-hidden="true" className="size-5" />
@@ -186,8 +186,8 @@ export default function Denounce() {
                 <CardContent className="mt-auto">
                   <Button
                     type="button"
-                    variant="outline"
-                    className="min-h-11 w-full"
+                    variant="ghost"
+                    className="min-h-11 w-full border hover:border-primary"
                     onClick={() => setView('lookup')}
                   >
                     Buscar mi caso

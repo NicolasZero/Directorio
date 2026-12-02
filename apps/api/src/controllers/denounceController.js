@@ -135,16 +135,17 @@ export const createDenounce = async (request, reply) => {
 
   const secretKey = generateSecretKey()
   const secretKeyHash = hashSecretKey(secretKey)
+  const priority = formData.age < 17 ? 'Alta' : 'Media'
 
   try {
     for (let attempt = 0; attempt < 3; attempt += 1) {
       const caseCode = generateCaseCode()
       const result = await query(
-        `INSERT INTO denounce_cases (case_code, secret_key_hash, form_data)
-         VALUES ($1, $2, $3::jsonb)
+        `INSERT INTO denounce_cases (case_code, secret_key_hash, priority, form_data)
+         VALUES ($1, $2, $3, $4::jsonb)
          ON CONFLICT (case_code) DO NOTHING
          RETURNING case_code`,
-        [caseCode, secretKeyHash, JSON.stringify(formData)]
+        [caseCode, secretKeyHash, priority, JSON.stringify(formData)]
       )
 
       if (result.rowCount === 1) {
@@ -215,7 +216,7 @@ export const getDenounceStatus = async (request, reply) => {
 export const getDenounces = async (request, reply) => {
   try {
     const result = await query(
-      `SELECT case_code, status, form_data, created_at, updated_at
+      `SELECT case_code, status, priority, form_data, created_at, updated_at
        FROM denounce_cases
        ORDER BY created_at DESC, case_code`
     )

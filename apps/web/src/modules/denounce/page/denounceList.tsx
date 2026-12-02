@@ -22,7 +22,9 @@ import { Eye, Search } from 'lucide-react'
 
 const PAGE_SIZE = 10
 const DENOUNCE_STATUSES = ['En espera', 'En proceso', 'Atendido'] as const
+const DENOUNCE_PRIORITIES = ['Baja', 'Media', 'Alta'] as const
 type DenounceStatus = (typeof DENOUNCE_STATUSES)[number]
+type DenouncePriority = (typeof DENOUNCE_PRIORITIES)[number]
 
 type DenounceFormData = {
   identification: string
@@ -53,6 +55,7 @@ type DenounceFormData = {
 type DenounceCase = {
   case_code: string
   status: string
+  priority: DenouncePriority
   form_data: DenounceFormData
   created_at: string
   updated_at: string
@@ -68,6 +71,10 @@ function isNullableString(value: unknown): value is string | null {
 
 function isStringList(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item) => typeof item === 'string')
+}
+
+function isDenouncePriority(value: unknown): value is DenouncePriority {
+  return DENOUNCE_PRIORITIES.some((priority) => priority === value)
 }
 
 function isDenounceFormData(value: unknown): value is DenounceFormData {
@@ -104,6 +111,7 @@ function isDenounceCase(value: unknown): value is DenounceCase {
     isRecord(value) &&
     typeof value.case_code === 'string' &&
     typeof value.status === 'string' &&
+    isDenouncePriority(value.priority) &&
     isDenounceFormData(value.form_data) &&
     typeof value.created_at === 'string' &&
     typeof value.updated_at === 'string'
@@ -128,7 +136,7 @@ function DetailField({ label, value }: { label: string; value: string }) {
   return (
     <div className="space-y-1">
       <dt className="text-sm text-muted-foreground">{label}</dt>
-      <dd className="break-words font-medium">{value}</dd>
+      <dd className="wrap-break-word font-medium">{value}</dd>
     </div>
   )
 }
@@ -139,6 +147,16 @@ function statusBadgeClass(status: string) {
   }
   if (status === 'En proceso') {
     return 'border-sky-200 bg-sky-50 text-sky-800 dark:border-sky-900 dark:bg-sky-950 dark:text-sky-100'
+  }
+  return 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100'
+}
+
+function priorityBadgeClass(priority: DenouncePriority) {
+  if (priority === 'Alta') {
+    return 'border-red-200 bg-red-50 text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-100'
+  }
+  if (priority === 'Baja') {
+    return 'border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200'
   }
   return 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100'
 }
@@ -411,6 +429,7 @@ export default function DenounceList() {
                     <TableHead className="min-w-36">Fecha</TableHead>
                     <TableHead className="min-w-40">Persona</TableHead>
                     <TableHead className="min-w-48">Ubicación</TableHead>
+                    <TableHead className="min-w-32">Prioridad</TableHead>
                     <TableHead className="min-w-40">Estado</TableHead>
                     <TableHead><span className="sr-only">Consultar</span></TableHead>
                   </TableRow>
@@ -427,6 +446,11 @@ export default function DenounceList() {
                       </TableCell>
                       <TableCell className="whitespace-normal">
                         {item.form_data.municipality}, {item.form_data.state}
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className={priorityBadgeClass(item.priority)}>
+                          {item.priority}
+                        </Badge>
                       </TableCell>
                       <TableCell>
                         <Select

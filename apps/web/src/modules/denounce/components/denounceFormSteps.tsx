@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
-import { AlertCircle, Flag } from 'lucide-react'
+import { AlertCircle, Flag, ShieldAlert } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import type { useLocations } from '@/modules/directory/hooks/useLocations'
@@ -46,7 +47,7 @@ const supportRequests = [
 ]
 
 const radioClass =
-    'flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-border bg-background px-4 py-3 text-left text-base transition-colors hover:border-primary/50 has-[:checked]:border-primary has-[:checked]:bg-primary/5 focus-within:ring-2 focus-within:ring-ring'
+    'flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-border border-b-4 bg-background px-4 py-3 text-left text-base transition-colors hover:border-primary/50 has-[:checked]:border-primary has-[:checked]:bg-primary/5 focus-within:ring-2 focus-within:ring-ring'
 
 const stateFlagFiles: Record<string, string> = {
     amazonas: 'amazonas.jpg',
@@ -116,11 +117,11 @@ function ChoiceGroup({
     onChange: (value: string) => void
 }) {
     return (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3">
             {options.map((option) => (
                 <label key={option} className={radioClass}>
                     <input
-                        className="size-5 accent-primary"
+                        className="size-5 accent-primary peer sr-only"
                         type="radio"
                         name={name}
                         value={option}
@@ -151,10 +152,12 @@ function StateChoiceGroup({
                 const displayName = formatStateName(option)
                 const flagFile = stateFlagFiles[normalizeStateName(option)]
 
+                if (displayName == "Sin Especificar") return
+
                 return (
                     <label
                         key={option}
-                        className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border border-border bg-background p-2 text-center transition-colors hover:border-primary/50 has-[:checked]:border-primary has-[:checked]:bg-primary/5 has-[:checked]:ring-2 has-[:checked]:ring-primary has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring"
+                        className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border border-border border-b-4 bg-background p-2 text-center transition-colors hover:border-primary/50 has-checked:border-primary has-checked:bg-primary/5 has-checked:ring-1 has-checked:ring-primary has-focus-visible:ring-2 has-focus-visible:ring-ring"
                     >
                         <input
                             className="peer sr-only"
@@ -168,11 +171,11 @@ function StateChoiceGroup({
                             <img
                                 src={`/banderas/${flagFile}`}
                                 alt=""
-                                className="aspect-[3/2] w-full rounded-md object-cover"
+                                className="aspect-3/2 w-full rounded-md object-cover"
                                 loading="lazy"
                             />
                         ) : (
-                            <span className="flex aspect-[3/2] w-full flex-col items-center justify-center gap-1 rounded-md bg-muted text-xs text-muted-foreground">
+                            <span className="flex aspect-3/2 w-full flex-col items-center justify-center gap-1 rounded-md bg-muted text-xs text-muted-foreground">
                                 <Flag aria-hidden="true" className="size-6" />
                                 Bandera no disponible
                             </span>
@@ -261,6 +264,8 @@ export function DenounceFormSteps(props: DenounceFormStepsProps) {
 }
 
 function IdentificationStep({ form, updateForm, updateIdentification }: DenounceFormStepsProps) {
+    const isUnderage = /^\d+$/.test(form.age) && Number(form.age) < 17
+
     return (
         <div className="space-y-6">
             <fieldset className="space-y-3">
@@ -329,18 +334,33 @@ function IdentificationStep({ form, updateForm, updateIdentification }: Denounce
                 </Field>
             )}
 
-            <Field label="¿Qué edad tienes?" htmlFor="age">
-                <Input
-                    id="age"
-                    type="number"
-                    min={10}
-                    max={120}
-                    inputMode="numeric"
-                    value={form.age}
-                    onChange={(event) => updateForm('age', event.target.value)}
-                    className="h-12 max-w-xs"
-                />
-            </Field>
+            <div className={isUnderage ? 'grid gap-4 sm:grid-cols-2 sm:items-end' : undefined}>
+                <Field label="¿Qué edad tienes?" htmlFor="age">
+                    <Input
+                        id="age"
+                        type="number"
+                        min={10}
+                        max={120}
+                        inputMode="numeric"
+                        value={form.age}
+                        onChange={(event) => updateForm('age', event.target.value)}
+                        className="h-12 max-w-xs"
+                    />
+                </Field>
+                {isUnderage && (
+                    <Card className="border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100">
+                        <CardContent className="flex items-start gap-3 p-4">
+                            <ShieldAlert aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
+                            <div>
+                                <p className="font-semibold">Prioritaria NNA / LOPNNA</p>
+                                <p className="mt-1 text-sm">
+                                    Atención con máxima protección para niñas y adolescentes.
+                                </p>
+                            </div>
+                        </CardContent>
+                    </Card>
+                )}
+            </div>
         </div>
     )
 }
