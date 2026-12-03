@@ -5,7 +5,7 @@ import {
 	CardTitle
 } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import { MapPin, Phone, Building2, ArrowRight } from "lucide-react"
+import { MapPin, UsersRound, Building2, ArrowRight } from "lucide-react"
 import { Link } from 'react-router'
 import type { DirectoryEntry } from '../schemes/directory'
 
@@ -71,13 +71,10 @@ function DirectoryCard({
 							</span>
 						</div>
 						<div className="flex items-center gap-2 text-sm text-rose-500">
-							<Phone className="h-4 w-4 shrink-0" />
-							<a
-								href={`tel:${directorio.telefono}`}
-								className="relative z-20 font-medium focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-600"
-							>
-								{directorio.telefono}
-							</a>
+							<UsersRound className="h-4 w-4 shrink-0" />
+							<span className="font-medium">
+								{directorio.cantidad_defensoras} defensora{directorio.cantidad_defensoras === 1 ? '' : 's'} en este centro
+							</span>
 						</div>
 					</div>
 					<div className="mt-4 flex items-center justify-between border-t pt-3 text-sm font-medium text-rose-600 transition-colors group-hover:text-rose-700">

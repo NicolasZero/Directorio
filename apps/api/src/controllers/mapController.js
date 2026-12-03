@@ -40,6 +40,7 @@ export const getMapCenters = async (_request, reply) => {
         WHERE c.latitud IS NOT NULL
           AND c.longitud IS NOT NULL
           AND c.tipo_registro = 'MAPA'
+          AND c.eliminado = false
 
         UNION ALL
 
@@ -55,10 +56,10 @@ export const getMapCenters = async (_request, reply) => {
             WHEN COUNT(DISTINCT COALESCE(c.tipo_organismo, 'OTRA')) = 1 THEN MAX(COALESCE(c.tipo_organismo, 'OTRA'))
             ELSE 'OTRA'
           END AS tipo_organismo,
-          COUNT(*)::integer AS cantidad,
-          COUNT(*) FILTER (WHERE COALESCE(c.tipo_organismo, 'OTRA') = 'INAMUJER')::integer AS cantidad_inamujer,
-          COUNT(*) FILTER (WHERE COALESCE(c.tipo_organismo, 'OTRA') = 'MINISTERIO')::integer AS cantidad_ministerio,
-          COUNT(*) FILTER (WHERE COALESCE(c.tipo_organismo, 'OTRA') = 'OTRA')::integer AS cantidad_otra,
+          COUNT(DISTINCT c.id)::integer AS cantidad,
+          COUNT(DISTINCT c.id) FILTER (WHERE COALESCE(c.tipo_organismo, 'OTRA') = 'INAMUJER')::integer AS cantidad_inamujer,
+          COUNT(DISTINCT c.id) FILTER (WHERE COALESCE(c.tipo_organismo, 'OTRA') = 'MINISTERIO')::integer AS cantidad_ministerio,
+          COUNT(DISTINCT c.id) FILTER (WHERE COALESCE(c.tipo_organismo, 'OTRA') = 'OTRA')::integer AS cantidad_otra,
           MAX(c.direccion) AS direccion,
           ARRAY(
             SELECT image_url
@@ -84,9 +85,18 @@ export const getMapCenters = async (_request, reply) => {
             LIMIT 2
           ) AS fotos,
           COALESCE(MAX(p.nombre), 'No indicada') AS parroquia,
-          json_agg(
-            jsonb_build_object('id', c.id, 'nombre', c.nombre)
-            ORDER BY c.nombre, c.id
+          COALESCE(
+            json_agg(
+              jsonb_build_object(
+                'id', d.id,
+                'centro_id', c.id,
+                'nombre', c.nombre,
+                'telefono', d.telefono,
+                'correo', d.correo
+              )
+              ORDER BY d.id
+            ) FILTER (WHERE d.id IS NOT NULL),
+            '[]'::json
           ) AS defensoras,
           m.nombre AS municipio,
           e.nombre AS estado,
@@ -97,9 +107,11 @@ export const getMapCenters = async (_request, reply) => {
         JOIN municipios m ON m.id = c.municipio_id
         JOIN estados e ON e.id = m.estado_id
         LEFT JOIN parroquias p ON p.id = c.parroquia_id
+        LEFT JOIN defensoras d ON d.centro_id = c.id AND d.eliminado = false
         WHERE c.latitud IS NOT NULL
           AND c.longitud IS NOT NULL
           AND c.tipo_registro = 'DIRECTORIO'
+          AND c.eliminado = false
         GROUP BY
           m.id,
           e.id,

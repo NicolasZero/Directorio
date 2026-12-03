@@ -56,6 +56,7 @@ export const getDirectories = async (request, reply) => {
   const offset = (parsedPage - 1) * parsedLimit
 
   const whereClause = conditions.length ? `WHERE ${conditions.join(' AND ')}` : ''
+  const filterValues = [...values]
 
   values.push(parsedLimit)
   const limitPlaceholder = `$${values.length}`
@@ -63,6 +64,16 @@ export const getDirectories = async (request, reply) => {
   const offsetPlaceholder = `$${values.length}`
 
   try {
+    const countResult = await query(
+      `SELECT COUNT(DISTINCT c.id)::integer AS total
+       FROM centros c
+       JOIN municipios m ON m.id = c.municipio_id
+       JOIN estados e ON e.id = m.estado_id
+       LEFT JOIN parroquias p ON p.id = c.parroquia_id
+       ${whereClause}`,
+      filterValues
+    )
+
     const response = await query(
       `SELECT
           c.id,
@@ -70,8 +81,6 @@ export const getDirectories = async (request, reply) => {
           c.descripcion,
           c.organismo,
           c.direccion,
-          d.telefono,
-          d.correo,
           c.foto,
           c.foto2,
           c.horario,
@@ -80,19 +89,30 @@ export const getDirectories = async (request, reply) => {
           m.nombre AS municipio,
           e.nombre AS estado,
           c.latitud::double precision AS latitud,
-          c.longitud::double precision AS longitud
-        FROM defensoras d
-        JOIN centros c ON c.id = d.centro_id
+          c.longitud::double precision AS longitud,
+          COALESCE(defensoras.total, 0)::integer AS cantidad_defensoras
+        FROM centros c
         JOIN municipios m ON m.id = c.municipio_id
         JOIN estados e ON e.id = m.estado_id
         LEFT JOIN parroquias p ON p.id = c.parroquia_id
+        LEFT JOIN LATERAL (
+          SELECT COUNT(*) AS total
+          FROM defensoras d
+          WHERE d.centro_id = c.id AND d.eliminado = false
+        ) defensoras ON true
         ${whereClause}
-        ORDER BY c.nombre, d.id
+        ORDER BY c.nombre, c.id
         LIMIT ${limitPlaceholder} OFFSET ${offsetPlaceholder}`,
       values
     )
 
-    return reply.code(200).send({ status: 'OK', data: response.rows })
+    return reply.code(200).send({
+      status: 'OK',
+      data: response.rows,
+      count: countResult.rows[0]?.total ?? 0,
+      page: parsedPage,
+      limit: parsedLimit,
+    })
   } catch (error) {
     console.error(error)
     return reply.code(500).send({ status: 'failed', error: 'Error interno del servidor' })

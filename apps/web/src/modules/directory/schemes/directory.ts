@@ -34,10 +34,10 @@ export interface DirectoryEntry {
   id: number
   nombre: string
   direccion: string
-  telefono: string
   foto?: string
   municipio: string
   estado: string
+  cantidad_defensoras: number
 }
 
 export const getCoordinateValidationError = (latitude: string, longitude: string) => {

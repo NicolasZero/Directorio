@@ -25,10 +25,34 @@ interface DefensoraContacto {
   telefono: string | null
 }
 
+const isOfficeOpenNow = () => {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Caracas',
+    weekday: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(new Date())
+  const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]))
+  const minuteOfDay = Number(values.hour) * 60 + Number(values.minute)
+  const isWeekday = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].includes(values.weekday)
+
+  return isWeekday && minuteOfDay >= 8 * 60 + 30 && minuteOfDay < 15 * 60 + 30
+}
+
+const getTelephoneHref = (telephone: string | null) => {
+  if (!telephone) return null
+  const firstNumber = telephone.split(/[;,/]/, 1)[0]
+  const dialableNumber = firstNumber.replace(/[^\d+]/g, '')
+  return dialableNumber ? `tel:${dialableNumber}` : null
+}
+
 
 function DirectoryDetail() {
   const { id } = useParams<{ id: string }>()
   const [searchParams] = useSearchParams()
+  const selectedDefensoraQuery = searchParams.get('defensora')
+  const requestedDefensoraId = Number(selectedDefensoraQuery)
   const selectedState = searchParams.get('estado')
   const selectedStateName = searchParams.get('nombre')
   const returnParams = new URLSearchParams()
@@ -42,6 +66,13 @@ function DirectoryDetail() {
   const [directorio, setDirectorio] = useState<DirectoryDetailData | null>(null)
   const [loading, setLoading] = useState<boolean>(true)
   const [error, setError] = useState<string | null>(null)
+  const [selectedDefensoraId, setSelectedDefensoraId] = useState<number | null>(null)
+  const [officeOpen, setOfficeOpen] = useState(isOfficeOpenNow)
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setOfficeOpen(isOfficeOpenNow()), 60_000)
+    return () => window.clearInterval(timer)
+  }, [])
 
   useEffect(() => {
     if (!id) {
@@ -53,6 +84,7 @@ function DirectoryDetail() {
     const fetchDirectory = async () => {
       setLoading(true)
       setError(null)
+      setSelectedDefensoraId(null)
 
       try {
         const response = await fetch(`/api/directory/${id}`)
@@ -63,6 +95,14 @@ function DirectoryDetail() {
         }
 
         setDirectorio(data?.data || null)
+        const contacts = data?.data?.defensoras
+        setSelectedDefensoraId(
+          Number.isInteger(requestedDefensoraId) &&
+            Array.isArray(contacts) &&
+            contacts.some((defensora: DefensoraContacto) => defensora.id === requestedDefensoraId)
+            ? requestedDefensoraId
+            : null,
+        )
         console.log(data?.data)
       } catch (fetchError) {
         console.error(fetchError)
@@ -73,7 +113,7 @@ function DirectoryDetail() {
     }
 
     fetchDirectory()
-  }, [id])
+  }, [id, requestedDefensoraId])
 
   if (loading) {
     return (
@@ -114,6 +154,8 @@ function DirectoryDetail() {
     parroquia?: string | null
   }
   const defensoras = conDefensoras.defensoras ?? []
+  const selectedDefensora = defensoras.find((defensora) => defensora.id === selectedDefensoraId) ?? null
+  const telephoneHref = getTelephoneHref(selectedDefensora?.telefono ?? null)
   const fotos = [conDefensoras.foto, conDefensoras.foto2].filter(
     (foto): foto is string => typeof foto === 'string' && foto.trim() !== '',
   )
@@ -187,6 +229,57 @@ function DirectoryDetail() {
               </p>
             </div>
           </div>
+
+          {selectedDefensora && (
+            <section
+              key={selectedDefensora.id}
+              className="detail-anim-up mt-5 rounded-2xl border border-rose-200/70 bg-gradient-to-br from-card via-card to-rose-50/70 p-5 shadow-lg dark:border-rose-900/60 dark:to-rose-950/30"
+              aria-live="polite"
+              aria-label={`Datos de la Defensora ${defensoras.findIndex((defensora) => defensora.id === selectedDefensora.id) + 1}`}
+            >
+              <div className="mb-4 flex items-center justify-between gap-3">
+                <h2 className="text-lg font-semibold">
+                  Datos de la Defensora {defensoras.findIndex((defensora) => defensora.id === selectedDefensora.id) + 1}
+                </h2>
+                <Badge className={officeOpen
+                  ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-100'
+                  : 'bg-muted text-muted-foreground'}
+                >
+                  {officeOpen ? 'Abierto' : 'Cerrado'}
+                </Badge>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="flex min-w-0 items-center gap-3 rounded-xl border bg-background/80 p-3">
+                  <Phone className="h-5 w-5 shrink-0 text-rose-600" aria-hidden="true" />
+                  {selectedDefensora.telefono ? (
+                    <a href={telephoneHref ?? undefined} className="break-all text-sm font-medium text-rose-600 hover:underline">
+                      {selectedDefensora.telefono}
+                    </a>
+                  ) : (
+                    <span className="text-sm text-muted-foreground">Teléfono no disponible</span>
+                  )}
+                </div>
+                <div className="flex min-w-0 items-center gap-3 rounded-xl border bg-background/80 p-3">
+                  <Mail className="h-5 w-5 shrink-0 text-rose-600" aria-hidden="true" />
+                  {selectedDefensora.correo ? (
+                    <a href={`mailto:${selectedDefensora.correo}`} className="break-all text-sm font-medium text-rose-600 hover:underline">
+                      {selectedDefensora.correo}
+                    </a>
+                  ) : (
+                    <span className="text-sm text-muted-foreground">Correo no disponible</span>
+                  )}
+                </div>
+              </div>
+              {telephoneHref && (
+                <Button asChild className="mt-4 w-full bg-rose-600 font-bold hover:bg-rose-700">
+                  <a href={telephoneHref}>
+                    <Phone className="mr-2 h-4 w-4" />
+                    Llamar Ahora
+                  </a>
+                </Button>
+              )}
+            </section>
+          )}
         </div>
 
         {/* Mapa: entra desde la derecha */}
@@ -205,25 +298,25 @@ function DirectoryDetail() {
             </CardHeader>
             <CardContent className="space-y-4">
               {defensoras.length ? (
-                defensoras.map(
-                  (defensora, index) => (
-                    <div key={defensora.id} className="rounded-2xl border p-3 space-y-2">
-                      <p className="font-medium text-sm">Defensora {index + 1}</p>
-                      <div className="flex items-start gap-2">
-                        <Phone className="w-4 h-4 text-rose-500 mt-0.5 shrink-0" />
-                        <a href={`tel:${defensora.telefono ?? ''}`} className="text-sm text-rose-600 hover:text-rose-700">
-                          {defensora.telefono || 'Sin teléfono'}
-                        </a>
-                      </div>
-                      <div className="flex items-start gap-2">
-                        <Mail className="w-4 h-4 text-rose-500 mt-0.5 shrink-0" />
-                        <a href={`mailto:${defensora.correo ?? ''}`} className="text-sm text-rose-600 hover:text-rose-700 break-all">
-                          {defensora.correo || 'Sin correo'}
-                        </a>
-                      </div>
-                    </div>
-                  ),
-                )
+                <div key={selectedDefensoraId ?? 'all-defensoras'} className="space-y-3">
+                  {defensoras.map((defensora, index) => defensora.id === selectedDefensoraId ? null : (
+                    <Button
+                      key={defensora.id}
+                      type="button"
+                      variant="outline"
+                      className="detail-anim-up h-auto min-h-[4rem] w-full justify-start rounded-2xl p-4 text-left"
+                      style={{ animationDelay: `${Math.min(index, 6) * 70}ms` }}
+                      aria-pressed={false}
+                      onClick={() => setSelectedDefensoraId(defensora.id)}
+                    >
+                      <User className="mr-3 h-5 w-5 shrink-0 text-rose-600" aria-hidden="true" />
+                      Defensora {index + 1}
+                    </Button>
+                  ))}
+                  {selectedDefensoraId && defensoras.length === 1 && (
+                    <p className="text-sm text-muted-foreground">Ya se muestran los datos de esta defensora.</p>
+                  )}
+                </div>
               ) : (
                 <>
                   <div className="flex items-start gap-3">
@@ -253,13 +346,13 @@ function DirectoryDetail() {
                 <Clock className="w-5 h-5 text-rose-500 mt-0.5" />
                 <div>
                   <p className="font-medium text-sm">Horario</p>
-                  <p className="text-sm text-muted-foreground">{directorio.horario || 'No hay horario disponible'}</p>
+                  <p className="text-sm text-muted-foreground">Lunes a viernes: 8:30 a. m. - 3:30 p. m.</p>
+                  <p className="text-xs text-muted-foreground">Horario referencial; no contempla feriados.</p>
+                  <p className={`mt-1 text-sm font-semibold ${officeOpen ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'}`}>
+                    {officeOpen ? 'Abierto ahora' : 'Cerrado ahora'}
+                  </p>
                 </div>
               </div>
-              <Button className="w-full font-bold bg-rose-600 hover:bg-rose-700 mt-2">
-                <Phone className="w-4 h-4 mr-2" />
-                Llamar Ahora
-              </Button>
             </CardContent>
           </Card>
         </div>

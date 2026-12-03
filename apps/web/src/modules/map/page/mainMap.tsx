@@ -40,15 +40,33 @@ const parseDefensoras = (value: unknown): MapCenter['defensoras'] => {
     }
 
     return value.map((defensora): MapCenter['defensoras'][number] => {
-        if (!isRecord(defensora) || typeof defensora.id !== 'number' || typeof defensora.nombre !== 'string') {
+        if (
+            !isRecord(defensora) ||
+            typeof defensora.id !== 'number' ||
+            typeof defensora.centro_id !== 'number' ||
+            typeof defensora.nombre !== 'string' ||
+            (defensora.telefono !== null && typeof defensora.telefono !== 'string') ||
+            (defensora.correo !== null && typeof defensora.correo !== 'string')
+        ) {
             throw new Error('La API devolvió una defensora con datos inválidos.')
         }
-        return { id: defensora.id, nombre: defensora.nombre }
+        return {
+            id: defensora.id,
+            centro_id: defensora.centro_id,
+            nombre: defensora.nombre,
+            telefono: defensora.telefono,
+            correo: defensora.correo,
+        }
     })
 }
 
 const normalize = (value: string) =>
     value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase()
+
+const getStateDisplayName = (state: string) =>
+    normalize(state) === 'LA GUAIRA (VARGAS)' || normalize(state) === 'VARGAS'
+        ? 'La Guaira'
+        : state
 
 const parseCenter = (value: unknown): MapCenter => {
     if (!isRecord(value)) {
@@ -385,10 +403,6 @@ const MapaInteractivo = () => {
     const googleMapsUrl = selectedCenter
         ? `https://www.google.com/maps/search/?api=1&query=${selectedCenter.latitud},${selectedCenter.longitud}`
         : null
-    const directoryReturnQuery = selectedCenter
-        ? new URLSearchParams({ estado: selectedCenter.estado, nombre: selectedCenter.estado }).toString()
-        : ''
-
     return (
         <main className="min-h-screen">
             <section className="bg-linear-to-br from-rose-100 dark:from-rose-950/80 via-white dark:via-black to-rose-100/50 dark:to-rose-950/30 px-4 py-6 md:py-8">
@@ -439,7 +453,7 @@ const MapaInteractivo = () => {
                     <div>
                         <h2 className="text-xl font-semibold">
                             {selectedState
-                                ? `Sedes en ${selectedState.mapName ?? selectedState.name}`
+                                ? `Sedes en ${getStateDisplayName(selectedState.databaseName ?? selectedState.mapName ?? selectedState.name)}`
                                 : 'Mapa de Venezuela'}
                         </h2>
                         <p className="text-sm text-muted-foreground">
@@ -583,7 +597,11 @@ const MapaInteractivo = () => {
                                                                         className="map-defensora-button w-full justify-start"
                                                                     >
                                                                         <Link
-                                                                            to={`/directorio/${defensora.id}${directoryReturnQuery ? `?${directoryReturnQuery}` : ''}`}
+                                                                            to={`/directorio/${defensora.centro_id}?${new URLSearchParams({
+                                                                                estado: selectedCenter.estado,
+                                                                                nombre: getStateDisplayName(selectedCenter.estado),
+                                                                                defensora: String(defensora.id),
+                                                                            }).toString()}`}
                                                                             onClick={() => window.scrollTo(0, 0)}
                                                                             aria-label={`Ver el perfil de la defensora ${index + 1} en el directorio`}
                                                                         >

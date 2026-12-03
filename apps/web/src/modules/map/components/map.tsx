@@ -38,7 +38,13 @@ export interface MapCenter {
     direccion: string
     fotos: string[]
     parroquia: string
-    defensoras: { id: number; nombre: string }[]
+    defensoras: {
+        id: number
+        centro_id: number
+        nombre: string
+        telefono: string | null
+        correo: string | null
+    }[]
     municipio: string
     estado: string
     latitud: number
@@ -487,7 +493,7 @@ const spreadOverlappingCenters = (
     const grouped = new Set<number>()
 
     if (boundary) {
-        const clearance = 12 / screenScale
+        const clearance = 18 / screenScale
         points.forEach(({ center, position }) => {
             const safePosition = findSafePoint(position, boundary, clearance, 72 / screenScale)
             boundaryOffsets.set(center.id, [
