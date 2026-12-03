@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import type { ChangeEvent } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -29,6 +30,7 @@ import {
     ExternalLink,
     UserCog,
     Trash2,
+    Upload,
 } from 'lucide-react'
 import { getCoordinateValidationError } from '../schemes/directory'
 import { useLocations } from '../hooks/useLocations'
@@ -54,6 +56,62 @@ interface RedForm {
     icono: string
 }
 
+type ImageField = 'foto' | 'foto2'
+
+const MAX_SOURCE_IMAGE_BYTES = 15 * 1024 * 1024
+const MAX_IMAGE_DIMENSION = 1600
+
+const optimizeImage = async (file: File) => {
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+        throw new Error('Selecciona una imagen JPG, PNG o WebP.')
+    }
+    if (file.size > MAX_SOURCE_IMAGE_BYTES) {
+        throw new Error('La imagen original no puede superar los 15 MB.')
+    }
+
+    const bitmap = await createImageBitmap(file)
+    const scale = Math.min(1, MAX_IMAGE_DIMENSION / Math.max(bitmap.width, bitmap.height))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale))
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale))
+
+    const context = canvas.getContext('2d')
+    if (!context) {
+        bitmap.close()
+        throw new Error('No se pudo preparar la imagen en este navegador.')
+    }
+
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+    bitmap.close()
+
+    const optimizedImage = await new Promise<Blob>((resolve, reject) => {
+        canvas.toBlob(
+            (blob) => blob ? resolve(blob) : reject(new Error('No se pudo optimizar la imagen.')),
+            'image/webp',
+            0.82,
+        )
+    })
+
+    if (optimizedImage.size > 5 * 1024 * 1024) {
+        throw new Error('La imagen optimizada supera el límite de 5 MB.')
+    }
+
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader()
+        reader.onload = () => {
+            if (typeof reader.result === 'string') resolve(reader.result)
+            else reject(new Error('No se pudo leer el archivo de imagen.'))
+        }
+        reader.onerror = () => reject(reader.error || new Error('No se pudo leer el archivo de imagen.'))
+        reader.readAsDataURL(optimizedImage)
+    })
+
+    return {
+        mimeType: optimizedImage.type,
+        data: dataUrl.slice(dataUrl.indexOf(',') + 1),
+    }
+}
+
 export default function AddDirectory() {
     const { id } = useParams<{ id: string }>()
     const navigate = useNavigate()
@@ -64,6 +122,10 @@ export default function AddDirectory() {
     const [organismo, setOrganismo] = useState('')
     const [foto, setFoto] = useState('')
     const [foto2, setFoto2] = useState('')
+    const [uploadingImages, setUploadingImages] = useState<Record<ImageField, boolean>>({
+        foto: false,
+        foto2: false,
+    })
     const [horario, setHorario] = useState('')
     const [descripcion, setDescripcion] = useState('')
 
@@ -96,6 +158,8 @@ export default function AddDirectory() {
     const [message, setMessage] = useState('')
     const [error, setError] = useState('')
     const [loading, setLoading] = useState(isEdit)
+    const fotoInputRef = useRef<HTMLInputElement>(null)
+    const foto2InputRef = useRef<HTMLInputElement>(null)
 
     const { listStates, listMunicipalities, loadingLocation, error: locationError } = useLocations()
 
@@ -104,6 +168,39 @@ export default function AddDirectory() {
     const coordinateMapUrl = coordinatesReady
         ? `https://www.google.com/maps/search/?api=1&query=${Number(latitud)},${Number(longitud)}`
         : null
+
+    const uploadImage = async (field: ImageField, event: ChangeEvent<HTMLInputElement>) => {
+        const file = event.currentTarget.files?.[0]
+        event.currentTarget.value = ''
+        if (!file) return
+
+        setError('')
+        setUploadingImages((current) => ({ ...current, [field]: true }))
+        try {
+            const optimizedImage = await optimizeImage(file)
+            const response = await fetch('/api/directory/admin/images', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(optimizedImage),
+            })
+            const result = await response.json()
+
+            if (!response.ok) {
+                throw new Error(result?.error || 'No se pudo cargar la imagen.')
+            }
+            if (typeof result?.data?.url !== 'string') {
+                throw new Error('La API no devolvió la dirección de la imagen cargada.')
+            }
+
+            if (field === 'foto') setFoto(result.data.url)
+            else setFoto2(result.data.url)
+        } catch (uploadError) {
+            console.error(uploadError)
+            setError(uploadError instanceof Error ? uploadError.message : 'No se pudo cargar la imagen.')
+        } finally {
+            setUploadingImages((current) => ({ ...current, [field]: false }))
+        }
+    }
 
     // ── Parroquias del municipio seleccionado ─────────────────────
     useEffect(() => {
@@ -124,7 +221,13 @@ export default function AddDirectory() {
                     throw new Error(data?.error || 'Error al cargar parroquias')
                 }
 
-                if (!cancelled) setListParroquias(data?.data || [])
+                if (!cancelled) {
+                    const parroquias = data?.data || []
+                    setListParroquias(parroquias)
+                    if (parroquias.length === 1 && parroquias[0] === 'Por Confirmar') {
+                        setSelectedParroquia((current) => current || 'Por Confirmar')
+                    }
+                }
             } catch (fetchError) {
                 console.error(fetchError)
                 if (!cancelled) setListParroquias([])
@@ -267,6 +370,11 @@ export default function AddDirectory() {
         setError('')
         setMessage('')
 
+        if (Object.values(uploadingImages).some(Boolean)) {
+            setError('Espera a que termine la carga de las imágenes antes de guardar.')
+            return
+        }
+
         if (!organismo.trim() || !direccion.trim() || !selectedState || !selectedMunicipality) {
             setError('Completa el organismo, la dirección, el estado y el municipio.')
             return
@@ -380,78 +488,127 @@ export default function AddDirectory() {
 
                 {/* ── Datos Generales ─────────────────────────────────── */}
                 <fieldset className="px-4 sm:px-8 grid grid-cols-1 lg:grid-cols-2 items-start gap-8">
-                    <div className="grid gap-4 md:grid-cols-2">
-                        <div className="col-span-2">
-                            <SectionHeader
-                                icon={Building2}
-                                title="Datos Generales del Centro"
-                                description="Información básica del centro"
-                            />
+                    <div className="grid content-start gap-8">
+                        <div className="grid gap-4 md:grid-cols-2">
+                            <div className="col-span-2">
+                                <SectionHeader
+                                    icon={Building2}
+                                    title="Datos Generales del Centro"
+                                    description="Información básica del centro"
+                                />
+                            </div>
+
+                            <FormField label="Nombre" htmlFor="nombre" className='col-span-2'>
+                                <Select value={nombre} onValueChange={setNombre}>
+                                    <SelectTrigger id="nombre" className="w-full rounded-3xl border border-input bg-transparent px-4 py-3 text-left text-sm">
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectGroup>
+                                            <SelectLabel>Nombre institucional</SelectLabel>
+                                            <SelectItem value={NOMBRE_PREDETERMINADO}>{NOMBRE_PREDETERMINADO}</SelectItem>
+                                        </SelectGroup>
+                                    </SelectContent>
+                                </Select>
+                            </FormField>
+
+                            <FormField label="Organismo (tipo de centro)" htmlFor="organismo" className='col-span-2'>
+                                <Input
+                                    id="organismo"
+                                    type="text"
+                                    value={organismo}
+                                    onChange={(e) => setOrganismo(e.target.value)}
+                                    placeholder="Ej. CAFIM, Instituto, Sede, Defensoría Municipal"
+                                    required
+                                    className="w-full rounded-3xl px-4 py-3"
+                                />
+                            </FormField>
+
+                            <FormField label="Horario de atención" htmlFor="horario">
+                                <IconInput
+                                    id="horario"
+                                    icon={Clock}
+                                    type="text"
+                                    value={horario}
+                                    onChange={(e) => setHorario(e.target.value)}
+                                    placeholder="Ej. Lun a Vie 08:00 - 16:00"
+                                />
+                            </FormField>
                         </div>
 
-                        <FormField label="Nombre" htmlFor="nombre" className='col-span-2'>
-                            <Select value={nombre} onValueChange={setNombre}>
-                                <SelectTrigger id="nombre" className="w-full rounded-3xl border border-input bg-transparent px-4 py-3 text-left text-sm">
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectGroup>
-                                        <SelectLabel>Nombre institucional</SelectLabel>
-                                        <SelectItem value={NOMBRE_PREDETERMINADO}>{NOMBRE_PREDETERMINADO}</SelectItem>
-                                    </SelectGroup>
-                                </SelectContent>
-                            </Select>
-                        </FormField>
-
-                        <FormField label="Organismo (tipo de centro)" htmlFor="organismo" className='col-span-2'>
-                            <Input
-                                id="organismo"
-                                type="text"
-                                value={organismo}
-                                onChange={(e) => setOrganismo(e.target.value)}
-                                placeholder="Ej. CAFIM, Instituto, Sede, Defensoría Municipal"
-                                required
-                                className="w-full rounded-3xl px-4 py-3"
-                            />
-                        </FormField>
-
-                        <FormField label="Horario de atención" htmlFor="horario">
-                            <IconInput
-                                id="horario"
-                                icon={Clock}
-                                type="text"
-                                value={horario}
-                                onChange={(e) => setHorario(e.target.value)}
-                                placeholder="Ej. Lun a Vie 08:00 - 16:00"
-                            />
-                        </FormField>
-
-                        <FormField label="URL de imagen 1" htmlFor="foto">
-                            <IconInput
-                                id="foto"
+                        <div className="grid gap-4">
+                            <SectionHeader
                                 icon={ImageIcon}
-                                type="url"
-                                value={foto}
-                                onChange={(e) => setFoto(e.target.value)}
-                                placeholder="https://"
+                                title="Carga de Imágenes"
+                                description="Agrega hasta dos imágenes para mostrar en el mapa"
                             />
-                        </FormField>
-
-                        <FormField
-                            label="URL de imagen 2"
-                            htmlFor="foto2"
-                            description="Segunda imagen que se muestra en el mapa"
-                            className='col-span-2'
-                        >
-                            <IconInput
-                                id="foto2"
-                                icon={ImageIcon}
-                                type="url"
-                                value={foto2}
-                                onChange={(e) => setFoto2(e.target.value)}
-                                placeholder="https://"
-                            />
-                        </FormField>
+                            <div className="grid gap-4">
+                                <FormField
+                                    label="URL de imagen 1"
+                                    htmlFor="foto"
+                                    description="Pega una URL o carga una foto desde tu equipo."
+                                >
+                                    <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+                                        <IconInput
+                                            id="foto"
+                                            icon={ImageIcon}
+                                            type="url"
+                                            value={foto}
+                                            onChange={(e) => setFoto(e.target.value)}
+                                            placeholder="https://"
+                                        />
+                                        <input
+                                            ref={fotoInputRef}
+                                            type="file"
+                                            accept="image/jpeg,image/png,image/webp"
+                                            className="hidden"
+                                            onChange={(event) => void uploadImage('foto', event)}
+                                        />
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            disabled={uploadingImages.foto}
+                                            onClick={() => fotoInputRef.current?.click()}
+                                        >
+                                            <Upload className="mr-2 h-4 w-4" />
+                                            {uploadingImages.foto ? 'Subiendo...' : 'Cargar desde el equipo'}
+                                        </Button>
+                                    </div>
+                                </FormField>
+                                <FormField
+                                    label="URL de imagen 2"
+                                    htmlFor="foto2"
+                                    description="Opcional: pega una URL o carga una segunda foto desde tu equipo."
+                                >
+                                    <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+                                        <IconInput
+                                            id="foto2"
+                                            icon={ImageIcon}
+                                            type="url"
+                                            value={foto2}
+                                            onChange={(e) => setFoto2(e.target.value)}
+                                            placeholder="https://"
+                                        />
+                                        <input
+                                            ref={foto2InputRef}
+                                            type="file"
+                                            accept="image/jpeg,image/png,image/webp"
+                                            className="hidden"
+                                            onChange={(event) => void uploadImage('foto2', event)}
+                                        />
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            disabled={uploadingImages.foto2}
+                                            onClick={() => foto2InputRef.current?.click()}
+                                        >
+                                            <Upload className="mr-2 h-4 w-4" />
+                                            {uploadingImages.foto2 ? 'Subiendo...' : 'Cargar desde el equipo'}
+                                        </Button>
+                                    </div>
+                                </FormField>
+                            </div>
+                        </div>
                     </div>
 
                     {/* ── Directora del Centro ────────────────────────── */}
@@ -941,7 +1098,7 @@ export default function AddDirectory() {
                     <Button
                         type="submit"
                         size="lg"
-                        disabled={saving}
+                        disabled={saving || Object.values(uploadingImages).some(Boolean)}
                         className="font-bold bg-rose-600 hover:bg-rose-700"
                     >
                         {saving ? 'Guardando...' : isEdit ? 'Guardar cambios' : 'Registrar centro'}

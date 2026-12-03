@@ -7,7 +7,6 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
     ExternalLink,
     House,
-    Image as ImageIcon,
     MapPin,
     RefreshCw,
     Search,
@@ -28,6 +27,8 @@ interface ApiResponse {
     error?: string
 }
 
+const MAP_VIEWBOX_WIDTH = 1400
+
 type ZoomToElement = (node: string, scale?: number, animationTime?: number) => void
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -46,6 +47,9 @@ const parseDefensoras = (value: unknown): MapCenter['defensoras'] => {
     })
 }
 
+const normalize = (value: string) =>
+    value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase()
+
 const parseCenter = (value: unknown): MapCenter => {
     if (!isRecord(value)) {
         throw new Error('La API devolvió una sede con formato inválido.')
@@ -57,7 +61,12 @@ const parseCenter = (value: unknown): MapCenter => {
         descripcion,
         organismo,
         tipo_organismo,
+        cantidad,
+        cantidad_inamujer,
+        cantidad_ministerio,
+        cantidad_otra,
         direccion,
+        fotos: rawFotos,
         parroquia,
         defensoras: rawDefensoras,
         municipio,
@@ -68,6 +77,10 @@ const parseCenter = (value: unknown): MapCenter => {
     } = value
 
     const defensoras = parseDefensoras(rawDefensoras)
+    if (!Array.isArray(rawFotos) || !rawFotos.every((foto) => typeof foto === 'string')) {
+        throw new Error('La API devolvió imágenes de sede con formato inválido.')
+    }
+    const fotos = rawFotos.filter((foto): foto is string => foto.trim() !== '')
 
     if (
         typeof id !== 'number' ||
@@ -75,6 +88,10 @@ const parseCenter = (value: unknown): MapCenter => {
         !(typeof descripcion === 'string' || descripcion === null) ||
         typeof organismo !== 'string' ||
         (tipo_organismo !== 'INAMUJER' && tipo_organismo !== 'MINISTERIO' && tipo_organismo !== 'OTRA') ||
+        typeof cantidad !== 'number' ||
+        typeof cantidad_inamujer !== 'number' ||
+        typeof cantidad_ministerio !== 'number' ||
+        typeof cantidad_otra !== 'number' ||
         typeof direccion !== 'string' ||
         typeof parroquia !== 'string' ||
         typeof municipio !== 'string' ||
@@ -92,7 +109,12 @@ const parseCenter = (value: unknown): MapCenter => {
         descripcion,
         organismo,
         tipo_organismo,
+        cantidad,
+        cantidad_inamujer,
+        cantidad_ministerio,
+        cantidad_otra,
         direccion,
+        fotos,
         parroquia,
         defensoras,
         municipio,
@@ -103,36 +125,29 @@ const parseCenter = (value: unknown): MapCenter => {
     }
 }
 
-const normalize = (value: string) =>
-    value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase()
+function CenterGallery({ fotos, nombre }: { fotos: string[]; nombre: string }) {
+    const [failedPhotos, setFailedPhotos] = useState<string[]>([])
+    const visiblePhotos = fotos
+        .map((foto, index) => ({ foto, index }))
+        .filter(({ foto }) => !failedPhotos.includes(foto))
 
-const toImageSlug = (value: string) =>
-    normalize(value)
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-|-$/g, '')
-
-const getCenterImageDirectory = (center: MapCenter) =>
-    `/img_sede/${toImageSlug(`${center.nombre}-${center.estado}-${center.municipio}`)}`
-
-function CenterImage({ src, alt }: { src: string; alt: string }) {
-    const [failed, setFailed] = useState(false)
+    if (visiblePhotos.length === 0) return null
 
     return (
-        <div className="map-center-photo">
-            {failed ? (
-                <div className="map-photo-placeholder" role="img" aria-label={`${alt}: imagen pendiente`}>
-                    <ImageIcon aria-hidden="true" />
-                    <span>Imagen próximamente</span>
+        <div className={`map-center-gallery${visiblePhotos.length === 1 ? ' single-image' : ''}`}>
+            {visiblePhotos.map(({ foto, index }) => (
+                <div className="map-center-photo" key={foto}>
+                    <img
+                        src={foto}
+                        alt={`${nombre}, fotografía ${index + 1}`}
+                        loading="lazy"
+                        referrerPolicy="no-referrer"
+                        onError={() => setFailedPhotos((current) =>
+                            current.includes(foto) ? current : [...current, foto]
+                        )}
+                    />
                 </div>
-            ) : (
-                <img
-                    src={src}
-                    alt={alt}
-                    loading="lazy"
-                    onError={() => setFailed(true)}
-                />
-            )}
+            ))}
         </div>
     )
 }
@@ -148,6 +163,7 @@ const MapaInteractivo = () => {
     const [mapZoomScale, setMapZoomScale] = useState(1)
     const [maxMapZoom, setMaxMapZoom] = useState(20)
     const [mapFrameHeight, setMapFrameHeight] = useState(0)
+    const [mapFrameWidth, setMapFrameWidth] = useState(0)
     const [error, setError] = useState<string | null>(null)
     const [mapError, setMapError] = useState<string | null>(null)
     const transformRef = useRef<ReactZoomPanPinchContentRef | null>(null)
@@ -217,7 +233,9 @@ const MapaInteractivo = () => {
 
         const resizeObserver = new ResizeObserver(([entry]) => {
             const nextHeight = Math.round(entry.contentRect.height)
+            const nextWidth = Math.round(entry.contentRect.width)
             setMapFrameHeight((currentHeight) => currentHeight === nextHeight ? currentHeight : nextHeight)
+            setMapFrameWidth((currentWidth) => currentWidth === nextWidth ? currentWidth : nextWidth)
         })
         resizeObserver.observe(frame)
 
@@ -237,6 +255,19 @@ const MapaInteractivo = () => {
         : []
     const selectedCenter = centers.find((center) => center.id === selectedCenterId) ?? null
     const mapCenters = selectedState ? filteredCenters : centers
+    const totalCenters = centers.length
+    const selectedStateCenterCounts = filteredCenters.reduce(
+        (counts, center) => ({
+            inamujer: counts.inamujer + center.cantidad_inamujer,
+            ministerio: counts.ministerio + center.cantidad_ministerio,
+            otra: counts.otra + center.cantidad_otra,
+        }),
+        { inamujer: 0, ministerio: 0, otra: 0 },
+    )
+    const selectedStateTotal = filteredCenters.reduce((total, center) => total + center.cantidad, 0)
+    const mapViewScale = mapFrameWidth > 0
+        ? Math.max(0.1, Math.min(1, mapFrameWidth / MAP_VIEWBOX_WIDTH))
+        : 0.5
 
     const scheduleMapFocus = (
         elementId: string,
@@ -354,7 +385,6 @@ const MapaInteractivo = () => {
     const googleMapsUrl = selectedCenter
         ? `https://www.google.com/maps/search/?api=1&query=${selectedCenter.latitud},${selectedCenter.longitud}`
         : null
-    const imageDirectory = selectedCenter ? getCenterImageDirectory(selectedCenter) : null
     const directoryReturnQuery = selectedCenter
         ? new URLSearchParams({ estado: selectedCenter.estado, nombre: selectedCenter.estado }).toString()
         : ''
@@ -375,7 +405,7 @@ const MapaInteractivo = () => {
                     </p>
                     <div className="mt-4">
                         <span className="text-3xl font-bold text-rose-600">
-                            {loadingCenters ? '…' : centers.length}
+                            {loadingCenters ? '…' : totalCenters}
                         </span>
                         <p className="text-sm text-muted-foreground">Sedes georreferenciadas</p>
                     </div>
@@ -414,7 +444,7 @@ const MapaInteractivo = () => {
                         </h2>
                         <p className="text-sm text-muted-foreground">
                             {selectedState
-                                ? `${filteredCenters.length} sede${filteredCenters.length === 1 ? '' : 's'} en esta región`
+                                ? `${selectedStateTotal} centro${selectedStateTotal === 1 ? '' : 's'} en esta región`
                                 : 'Haz clic en un estado para acercarte y consultar sus centros.'}
                         </p>
                     </div>
@@ -466,6 +496,7 @@ const MapaInteractivo = () => {
                                             selectedRegionKey={selectedRegionKey}
                                             selectedCenterId={selectedCenterId}
                                             zoomScale={mapZoomScale}
+                                            viewScale={mapViewScale}
                                             onFeatureSelect={(feature, elementId) =>
                                                 handleFeatureSelect(feature, elementId, zoomToElement)
                                             }
@@ -510,18 +541,9 @@ const MapaInteractivo = () => {
                                             </Button>
                                         </div>
 
-                                        {selectedCenter && imageDirectory ? (
+                                        {selectedCenter ? (
                                             <article key={selectedCenter.id} className="map-center-details">
-                                                <div className="map-center-gallery">
-                                                    <CenterImage
-                                                        src={`${imageDirectory}/img1.jpg`}
-                                                        alt={`${selectedCenter.nombre}, fotografía 1`}
-                                                    />
-                                                    <CenterImage
-                                                        src={`${imageDirectory}/img2.jpg`}
-                                                        alt={`${selectedCenter.nombre}, fotografía 2`}
-                                                    />
-                                                </div>
+                                                <CenterGallery fotos={selectedCenter.fotos} nombre={selectedCenter.nombre} />
                                                 <div className="map-detail-content">
                                                     <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
                                                         <div>
@@ -654,11 +676,22 @@ const MapaInteractivo = () => {
                                 )}
                             </div>
 
-                            <div className="map-legend" aria-label="Leyenda de tipos de sede">
-                                <span><House aria-hidden="true" className="map-legend-icon map-legend-icon--inamujer" />INAMUJER</span>
-                                <span><House aria-hidden="true" className="map-legend-icon map-legend-icon--ministerio" />Ministerio</span>
-                                <span><House aria-hidden="true" className="map-legend-icon map-legend-icon--otra" />Otras sedes</span>
-                            </div>
+                            {selectedState && (
+                                <div className="map-legend" aria-label="Leyenda de tipos de sede">
+                                    <span>
+                                        <House aria-hidden="true" className="map-legend-icon map-legend-icon--inamujer" />
+                                        INAMUJER ({selectedStateCenterCounts.inamujer})
+                                    </span>
+                                    <span>
+                                        <House aria-hidden="true" className="map-legend-icon map-legend-icon--ministerio" />
+                                        Ministerio ({selectedStateCenterCounts.ministerio})
+                                    </span>
+                                    <span>
+                                        <House aria-hidden="true" className="map-legend-icon map-legend-icon--otra" />
+                                        Otras sedes ({selectedStateCenterCounts.otra})
+                                    </span>
+                                </div>
+                            )}
                         </>
                     )}
                 </TransformWrapper>

@@ -25,7 +25,7 @@
     stroke-width: 3px;
     stroke-linejoin: round;
     paint-order: stroke;
-    font-size: 15px;
+    font-size: 12px;
     font-weight: 700;
     text-anchor: middle;
     dominant-baseline: middle;
@@ -97,6 +97,136 @@
 
 .map-center:focus-visible {
     outline: none;
+}
+
+.map-state-marker {
+    cursor: help;
+    outline: none;
+}
+
+.map-state-marker-pin {
+    fill: #684493;
+    stroke: #f5ebff;
+    stroke-width: 1.8;
+    vector-effect: non-scaling-stroke;
+    filter: drop-shadow(0 3px 4px rgb(22 13 38 / 55%));
+    transition: fill 180ms ease, filter 180ms ease;
+}
+
+.map-state-marker-center {
+    fill: #f8f4fc;
+    stroke: #4f3478;
+    stroke-width: 1.2;
+    vector-effect: non-scaling-stroke;
+}
+
+.map-state-marker-count {
+    fill: #4f3478;
+    font-size: 13px;
+    font-weight: 800;
+    text-anchor: middle;
+    dominant-baseline: middle;
+    pointer-events: none;
+}
+
+.map-state-marker:hover .map-state-marker-pin,
+.map-state-marker:focus-visible .map-state-marker-pin {
+    fill: #8969b3;
+    filter: drop-shadow(0 0 7px rgb(224 197 255 / 90%));
+}
+
+.map-state-marker:focus-visible .map-state-marker-center {
+    stroke: #fff;
+    stroke-width: 2;
+}
+
+.map-state-tooltip {
+    opacity: 0;
+    pointer-events: none;
+    transform: translate(18px, -150px);
+    transition: opacity 180ms ease, transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.map-state-tooltip.is-left {
+    transform: translate(-244px, -150px);
+}
+
+.map-state-tooltip.is-below {
+    transform: translate(18px, 26px);
+}
+
+.map-state-tooltip.is-left.is-below {
+    transform: translate(-244px, 26px);
+}
+
+.map-state-marker:hover .map-state-tooltip,
+.map-state-marker:focus-visible .map-state-tooltip {
+    opacity: 1;
+    transform: translate(18px, -142px);
+}
+
+.map-state-marker:hover .map-state-tooltip.is-left,
+.map-state-marker:focus-visible .map-state-tooltip.is-left {
+    transform: translate(-244px, -142px);
+}
+
+.map-state-marker:hover .map-state-tooltip.is-below,
+.map-state-marker:focus-visible .map-state-tooltip.is-below {
+    transform: translate(18px, 24px);
+}
+
+.map-state-marker:hover .map-state-tooltip.is-left.is-below,
+.map-state-marker:focus-visible .map-state-tooltip.is-left.is-below {
+    transform: translate(-244px, 24px);
+}
+
+.map-state-tooltip rect {
+    fill: #251b36;
+    stroke: #c2addc;
+    stroke-width: 1.2;
+    vector-effect: non-scaling-stroke;
+    filter: drop-shadow(0 5px 12px rgb(13 8 24 / 45%));
+}
+
+.map-state-tooltip text {
+    fill: #f7f1fc;
+    font-size: 12px;
+    font-weight: 500;
+    dominant-baseline: middle;
+}
+
+.map-state-tooltip .map-state-tooltip-title {
+    fill: #fff;
+    font-size: 14px;
+    font-weight: 750;
+}
+
+.map-state-tooltip .map-state-tooltip-inamujer {
+    fill: #ff4f9a;
+}
+
+.map-state-tooltip .map-state-tooltip-ministerio {
+    fill: #c084fc;
+}
+
+.map-state-tooltip .map-state-tooltip-otra {
+    fill: #fbbf24;
+}
+
+.map-center-count-badge {
+    fill: #251b36;
+    stroke: #fff;
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+}
+
+.map-center-count {
+    fill: #fff;
+    font-size: 6px;
+    font-weight: 800;
+    text-anchor: middle;
+    dominant-baseline: middle;
+    pointer-events: none;
 }
 
 .map-explorer {
@@ -281,6 +411,10 @@
     padding: 0.85rem 0.85rem 0;
 }
 
+.map-center-gallery.single-image {
+    grid-template-columns: minmax(0, 1fr);
+}
+
 .map-center-photo {
     aspect-ratio: 4 / 3;
     overflow: hidden;
@@ -294,24 +428,6 @@
     height: 100%;
     object-fit: cover;
     animation: map-photo-enter 420ms ease both;
-}
-
-.map-photo-placeholder {
-    display: flex;
-    width: 100%;
-    height: 100%;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 0.45rem;
-    color: #67517c;
-    font-size: 0.78rem;
-}
-
-.map-photo-placeholder svg {
-    width: 1.7rem;
-    height: 1.7rem;
-    opacity: 0.75;
 }
 
 .map-detail-content {
@@ -345,7 +461,7 @@
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
-    gap: 1.25rem;
+    gap: 0.65rem;
     padding: 0.9rem 0 0.35rem;
     color: var(--muted-foreground);
     font-size: 0.88rem;
@@ -355,6 +471,11 @@
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;
+    border: 1px solid rgb(194 173 220 / 36%);
+    border-radius: 999px;
+    padding: 0.4rem 0.8rem;
+    background: color-mix(in oklch, var(--card) 86%, #8969b3 14%);
+    box-shadow: 0 3px 10px rgb(41 24 61 / 8%);
 }
 
 .map-legend-icon {
@@ -486,7 +607,9 @@
     .map-side-panel,
     .map-center-card,
     .map-center-details,
-    .map-center-photo img {
+    .map-center-photo img,
+    .map-state-marker-pin,
+    .map-state-tooltip {
         animation-duration: 0.01ms !important;
         transition-duration: 0.01ms !important;
     }

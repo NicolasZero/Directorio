@@ -18,9 +18,12 @@ export interface DirectoryDetailData {
   correo: string
   municipio: string
   estado: string
+  parroquia?: string | null
   horario: string
   latitud: number | null
   longitud: number | null
+  foto?: string | null
+  foto2?: string | null
   servicios?: string[]
   responsables?: Responsable[]
   redes?: RedSocial[]

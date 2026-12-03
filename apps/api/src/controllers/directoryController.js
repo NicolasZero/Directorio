@@ -108,12 +108,22 @@ export const getCountDirectory = async (request, reply) => {
   try {
     const response = await query(
       `WITH directorios AS (
-         SELECT e.id AS estado_id, c.municipio_id, c.latitud, c.longitud, c.direccion
+         SELECT e.id AS estado_id, c.municipio_id, c.parroquia_id, c.latitud, c.longitud, c.direccion
          FROM centros c
          JOIN municipios m ON m.id = c.municipio_id
          JOIN estados e ON e.id = m.estado_id
          WHERE c.tipo_registro = 'DIRECTORIO'
            AND c.eliminado = false
+           AND ($1::varchar IS NULL OR e.nombre = $1)
+       ),
+       defensoras_origen AS (
+         SELECT c.fuente_id
+         FROM centros c
+         JOIN municipios m ON m.id = c.municipio_id
+         JOIN estados e ON e.id = m.estado_id
+         WHERE c.tipo_registro = 'DIRECTORIO'
+           AND c.fuente = 'DIRECTORIO'
+           AND c.fuente_id IS NOT NULL
            AND ($1::varchar IS NULL OR e.nombre = $1)
        ),
        sedes AS (
@@ -124,11 +134,16 @@ export const getCountDirectory = async (request, reply) => {
          GROUP BY municipio_id, latitud, longitud, LOWER(BTRIM(direccion))
        )
        SELECT
-         (SELECT COUNT(*)::integer FROM directorios) AS total_defensoras,
+         (SELECT COUNT(DISTINCT fuente_id)::integer FROM defensoras_origen) AS total_defensoras,
          (SELECT COUNT(*)::integer FROM sedes) AS total_centros,
          COUNT(DISTINCT estado_id)::integer AS total_estados,
-         COUNT(DISTINCT municipio_id)::integer AS total_municipios
-       FROM directorios`,
+         COUNT(DISTINCT d.municipio_id)::integer AS total_municipios,
+         (COUNT(DISTINCT p.id) FILTER (
+           WHERE NULLIF(BTRIM(p.nombre), '') IS NOT NULL
+             AND LOWER(BTRIM(p.nombre)) <> 'por confirmar'
+         ))::integer AS total_parroquias
+       FROM directorios d
+       LEFT JOIN parroquias p ON p.id = d.parroquia_id`,
       [estado || null]
     )
     return reply.code(200).send({ status: 'OK', data: response.rows[0] })

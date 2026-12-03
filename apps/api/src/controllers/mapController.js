@@ -10,7 +10,22 @@ export const getMapCenters = async (_request, reply) => {
           c.descripcion,
           c.organismo,
           COALESCE(c.tipo_organismo, 'OTRA') AS tipo_organismo,
+          1::integer AS cantidad,
+          (COALESCE(c.tipo_organismo, 'OTRA') = 'INAMUJER')::integer AS cantidad_inamujer,
+          (COALESCE(c.tipo_organismo, 'OTRA') = 'MINISTERIO')::integer AS cantidad_ministerio,
+          (COALESCE(c.tipo_organismo, 'OTRA') = 'OTRA')::integer AS cantidad_otra,
           c.direccion,
+          ARRAY(
+            SELECT image_url
+            FROM (
+              SELECT NULLIF(BTRIM(image_url), '') AS image_url, image_order
+              FROM unnest(ARRAY[c.foto, c.foto2]) WITH ORDINALITY AS images(image_url, image_order)
+            ) ordered_images
+            WHERE image_url IS NOT NULL
+            GROUP BY image_url
+            ORDER BY MIN(image_order)
+            LIMIT 2
+          ) AS fotos,
           COALESCE(p.nombre, 'No indicada') AS parroquia,
           '[]'::json AS defensoras,
           m.nombre AS municipio,
@@ -37,10 +52,37 @@ export const getMapCenters = async (_request, reply) => {
           STRING_AGG(DISTINCT COALESCE(NULLIF(BTRIM(c.organismo), ''), c.nombre), ' / '
             ORDER BY COALESCE(NULLIF(BTRIM(c.organismo), ''), c.nombre)) AS organismo,
           CASE
-            WHEN COUNT(DISTINCT c.tipo_organismo) = 1 THEN MAX(c.tipo_organismo)
+            WHEN COUNT(DISTINCT COALESCE(c.tipo_organismo, 'OTRA')) = 1 THEN MAX(COALESCE(c.tipo_organismo, 'OTRA'))
             ELSE 'OTRA'
           END AS tipo_organismo,
+          COUNT(*)::integer AS cantidad,
+          COUNT(*) FILTER (WHERE COALESCE(c.tipo_organismo, 'OTRA') = 'INAMUJER')::integer AS cantidad_inamujer,
+          COUNT(*) FILTER (WHERE COALESCE(c.tipo_organismo, 'OTRA') = 'MINISTERIO')::integer AS cantidad_ministerio,
+          COUNT(*) FILTER (WHERE COALESCE(c.tipo_organismo, 'OTRA') = 'OTRA')::integer AS cantidad_otra,
           MAX(c.direccion) AS direccion,
+          ARRAY(
+            SELECT image_url
+            FROM (
+              SELECT
+                NULLIF(BTRIM(photo.foto), '') AS image_url,
+                photo_center.id AS center_id,
+                photo.image_order
+              FROM centros photo_center
+              CROSS JOIN LATERAL (VALUES
+                (photo_center.foto, 1),
+                (photo_center.foto2, 2)
+              ) AS photo(foto, image_order)
+              WHERE photo_center.tipo_registro = 'DIRECTORIO'
+                AND photo_center.municipio_id = m.id
+                AND photo_center.latitud = c.latitud
+                AND photo_center.longitud = c.longitud
+                AND LOWER(BTRIM(photo_center.direccion)) = LOWER(BTRIM(MAX(c.direccion)))
+            ) grouped_urls
+            WHERE image_url IS NOT NULL
+            GROUP BY image_url
+            ORDER BY MIN(center_id), MIN(image_order)
+            LIMIT 2
+          ) AS fotos,
           COALESCE(MAX(p.nombre), 'No indicada') AS parroquia,
           json_agg(
             jsonb_build_object('id', c.id, 'nombre', c.nombre)

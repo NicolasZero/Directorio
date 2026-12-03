@@ -23,3 +23,84 @@
     border-radius: 50%;
     background: #fff;
 }
+
+/* =========================================================
+   Animaciones de entrada para la página de detalle del centro
+   ========================================================= */
+
+@keyframes detail-slide-in-left {
+    from {
+        opacity: 0;
+        transform: translateX(-48px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+@keyframes detail-slide-in-right {
+    from {
+        opacity: 0;
+        transform: translateX(48px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+@keyframes detail-fade-up {
+    from {
+        opacity: 0;
+        transform: translateY(18px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* Texto e imágenes del encabezado: entran desde la izquierda */
+.detail-anim-left {
+    animation: detail-slide-in-left 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* El mapa: entra desde la derecha */
+.detail-anim-right {
+    animation: detail-slide-in-right 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.detail-anim-delay-1 { animation-delay: 0.12s; }
+.detail-anim-delay-2 { animation-delay: 0.24s; }
+.detail-anim-delay-3 { animation-delay: 0.36s; }
+.detail-anim-delay-4 { animation-delay: 0.48s; }
+
+/* Aparición suave para tarjetas y secciones */
+.detail-anim-up {
+    animation: detail-fade-up 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Transición suave entre imágenes de la galería */
+.detail-photo {
+    transition: transform 0.4s ease, box-shadow 0.4s ease;
+}
+
+.detail-photo:hover {
+    transform: scale(1.02) translateY(-2px);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 12%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .detail-anim-left,
+    .detail-anim-right,
+    .detail-anim-up {
+        animation: none;
+    }
+
+    .detail-photo,
+    .detail-photo:hover {
+        transition: none;
+        transform: none;
+    }
+}

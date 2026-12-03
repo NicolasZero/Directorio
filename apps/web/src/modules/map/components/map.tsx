@@ -31,7 +31,12 @@ export interface MapCenter {
     descripcion: string | null
     organismo: string
     tipo_organismo: 'INAMUJER' | 'MINISTERIO' | 'OTRA'
+    cantidad: number
+    cantidad_inamujer: number
+    cantidad_ministerio: number
+    cantidad_otra: number
     direccion: string
+    fotos: string[]
     parroquia: string
     defensoras: { id: number; nombre: string }[]
     municipio: string
@@ -46,6 +51,7 @@ interface MapProps {
     selectedRegionKey: string | null
     selectedCenterId: number | null
     zoomScale: number
+    viewScale: number
     onFeatureSelect: (feature: MapFeatureProperties, elementId: string) => void
     onCenterSelect: (
         center: MapCenter,
@@ -156,6 +162,112 @@ const parseFeatureCollection = (value: unknown): MapFeature[] => {
 
 const getPolygons = (geometry: Geometry): PolygonCoordinates[] =>
     geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates
+
+const projectGeometry = (geometry: Geometry, project: Projection['point']): Geometry => {
+    const polygons = getPolygons(geometry).map((polygon) =>
+        polygon.map((ring) => ring.map(project)),
+    )
+    return geometry.type === 'Polygon'
+        ? { type: 'Polygon', coordinates: polygons[0] }
+        : { type: 'MultiPolygon', coordinates: polygons }
+}
+
+const pointInRing = ([x, y]: Position, ring: Position[]) => {
+    let inside = false
+    for (let index = 0, previous = ring.length - 1; index < ring.length; previous = index, index += 1) {
+        const [currentX, currentY] = ring[index]
+        const [previousX, previousY] = ring[previous]
+        const crosses = (currentY > y) !== (previousY > y) &&
+            x < ((previousX - currentX) * (y - currentY)) / (previousY - currentY) + currentX
+        if (crosses) inside = !inside
+    }
+    return inside
+}
+
+const pointInGeometry = (point: Position, geometry: Geometry) =>
+    getPolygons(geometry).some(([outer, ...holes]) =>
+        pointInRing(point, outer) && !holes.some((hole) => pointInRing(point, hole)),
+    )
+
+const distanceToSegment = (point: Position, start: Position, end: Position) => {
+    const [x, y] = point
+    const [startX, startY] = start
+    const [endX, endY] = end
+    const deltaX = endX - startX
+    const deltaY = endY - startY
+    const lengthSquared = deltaX * deltaX + deltaY * deltaY
+    const ratio = lengthSquared === 0
+        ? 0
+        : Math.max(0, Math.min(1, ((x - startX) * deltaX + (y - startY) * deltaY) / lengthSquared))
+    return Math.hypot(x - (startX + ratio * deltaX), y - (startY + ratio * deltaY))
+}
+
+const isSafelyInsideGeometry = (point: Position, geometry: Geometry, clearance: number) =>
+    pointInGeometry(point, geometry) &&
+    getPolygons(geometry).every((polygon) =>
+        polygon.every((ring) =>
+            ring.slice(1).every((end, index) =>
+                distanceToSegment(point, ring[index], end) >= clearance,
+            ),
+        ),
+    )
+
+const findSafePoint = (point: Position, geometry: Geometry, clearance: number, maxDistance: number) => {
+    if (isSafelyInsideGeometry(point, geometry, clearance)) return point
+
+    const step = clearance / 2
+    for (let radius = step; radius <= maxDistance; radius += step) {
+        for (let index = 0; index < 16; index += 1) {
+            const angle = (index / 16) * Math.PI * 2
+            const candidate: Position = [
+                point[0] + Math.cos(angle) * radius,
+                point[1] + Math.sin(angle) * radius,
+            ]
+            if (isSafelyInsideGeometry(candidate, geometry, clearance)) return candidate
+        }
+    }
+
+    return point
+}
+
+const getInteriorPoint = (geometry: Geometry): Position | null => {
+    const polygons = getPolygons(geometry)
+        .filter(([outer]) => outer?.length)
+        .map((polygon) => {
+            const outer = polygon[0]
+            const xs = outer.map(([x]) => x)
+            const ys = outer.map(([, y]) => y)
+            const minX = Math.min(...xs)
+            const maxX = Math.max(...xs)
+            const minY = Math.min(...ys)
+            const maxY = Math.max(...ys)
+            const average: Position = [
+                xs.reduce((sum, x) => sum + x, 0) / xs.length,
+                ys.reduce((sum, y) => sum + y, 0) / ys.length,
+            ]
+            const candidates: Position[] = [average, [(minX + maxX) / 2, (minY + maxY) / 2]]
+
+            for (let row = 1; row < 20; row += 1) {
+                for (let column = 1; column < 20; column += 1) {
+                    candidates.push([
+                        minX + ((maxX - minX) * column) / 20,
+                        minY + ((maxY - minY) * row) / 20,
+                    ])
+                }
+            }
+
+            const anchor = candidates
+                .filter((point) => pointInGeometry(point, { type: 'Polygon', coordinates: polygon }))
+                .sort((first, second) =>
+                    Math.hypot(first[0] - (minX + maxX) / 2, first[1] - (minY + maxY) / 2) -
+                    Math.hypot(second[0] - (minX + maxX) / 2, second[1] - (minY + maxY) / 2),
+                )[0]
+            return { area: (maxX - minX) * (maxY - minY), anchor }
+        })
+        .sort((first, second) => second.area - first.area)
+
+    return polygons.find(({ anchor }) => anchor)?.anchor ?? null
+}
 
 const createProjection = (features: MapFeature[]): Projection | null => {
     const projectGeographic = ([longitude, latitude]: Position): Position => {
@@ -299,6 +411,8 @@ const getLabelPlacements = (
     candidates: LabelCandidate[],
     selectedRegionKey: string | null,
     zoomScale: number,
+    viewScale: number,
+    markerPositions: Position[],
 ): LabelPlacement[] => {
     const orderedCandidates = candidates
         .filter((feature) => {
@@ -308,7 +422,7 @@ const getLabelPlacements = (
         .sort((first, second) => second.area - first.area)
 
     const placed: Array<LabelPlacement & { width: number; height: number }> = []
-    const scale = Math.max(1, zoomScale)
+    const scale = Math.max(0.1, zoomScale * viewScale)
 
     for (const candidate of orderedCandidates) {
         const width = Math.max(34, candidate.title.length * 8.5 + 8)
@@ -320,6 +434,10 @@ const getLabelPlacements = (
                 anchorY + offsetY / scale,
             ] as Position)
             .find(([x, y]) =>
+                markerPositions.every(([markerX, markerY]) =>
+                    Math.abs(x - markerX) * scale >= width / 2 + 12 ||
+                    Math.abs(y - markerY) * scale >= height / 2 + 12
+                ) &&
                 placed.every((other) =>
                     Math.abs(x - other.position[0]) * scale >= (width + other.width) / 2 + 5 ||
                     Math.abs(y - other.position[1]) * scale >= (height + other.height) / 2 + 5
@@ -341,48 +459,81 @@ const getLabelPlacements = (
     return placed
 }
 
-const keepScreenSizeTransform = ([x, y]: Position, zoomScale: number) =>
-    `translate(${x} ${y}) scale(${1 / zoomScale}) translate(${-x} ${-y})`
+const keepScreenSizeTransform = ([x, y]: Position, zoomScale: number, viewScale: number) => {
+    const scale = 1 / (zoomScale * viewScale)
+    return `translate(${x} ${y}) scale(${scale}) translate(${-x} ${-y})`
+}
 
 const CENTER_SPREAD = 46
 
 // Agrupa por distancia en píxeles proyectados (no por coordenada exacta) y
 // separa cada grupo en un arco alrededor del punto central del grupo.
-const spreadOverlappingCenters = (centers: MapCenter[], project: Projection['point']) => {
+const spreadOverlappingCenters = (
+    centers: MapCenter[],
+    project: Projection['point'],
+    boundary?: Geometry,
+    zoomScale = 1,
+    viewScale = 1,
+) => {
+    const screenScale = zoomScale * viewScale
+    const spread = CENTER_SPREAD / screenScale
+    const clusterDistance = 18 / screenScale
     const points = centers.map((center) => ({
         center,
         position: project([center.longitud, center.latitud]),
     }))
     const offsets = new Map<number, [number, number]>()
+    const boundaryOffsets = new Map<number, [number, number]>()
     const grouped = new Set<number>()
+
+    if (boundary) {
+        const clearance = 12 / screenScale
+        points.forEach(({ center, position }) => {
+            const safePosition = findSafePoint(position, boundary, clearance, 72 / screenScale)
+            boundaryOffsets.set(center.id, [
+                safePosition[0] - position[0],
+                safePosition[1] - position[1],
+            ])
+        })
+    }
 
     for (const item of points) {
         if (grouped.has(item.center.id)) continue
         grouped.add(item.center.id)
 
-        const cluster = points.filter(
+        const overlapping = points.filter(
             (other) =>
                 !grouped.has(other.center.id) &&
-                Math.abs(other.position[0] - item.position[0]) < 18 &&
-                Math.abs(other.position[1] - item.position[1]) < 18,
+                Math.abs(other.position[0] - item.position[0]) < clusterDistance &&
+                Math.abs(other.position[1] - item.position[1]) < clusterDistance,
         )
+        const cluster = [item, ...overlapping]
         cluster.forEach((member) => grouped.add(member.center.id))
 
         if (cluster.length === 1) {
-            offsets.set(item.center.id, [0, 0])
+            offsets.set(item.center.id, boundaryOffsets.get(item.center.id) ?? [0, 0])
             continue
         }
 
         cluster.forEach((member, index) => {
-            if (index === 0) {
-                offsets.set(member.center.id, [0, 0])
-                return
-            }
-            const angle = ((index - 1) / (cluster.length - 1)) * Math.PI - Math.PI / 2
-            offsets.set(member.center.id, [
-                Math.cos(angle) * CENTER_SPREAD,
-                Math.sin(angle) * CENTER_SPREAD * -1,
-            ])
+            const angle = (index / cluster.length) * Math.PI * 2 - Math.PI / 2
+            const offset: [number, number] = [
+                Math.cos(angle) * spread,
+                Math.sin(angle) * spread * -1,
+            ]
+            const proposedPosition: Position = [
+                member.position[0] + offset[0],
+                member.position[1] + offset[1],
+            ]
+            const baseOffset = boundaryOffsets.get(member.center.id) ?? [0, 0]
+            const clusterOffset = !boundary ||
+                isSafelyInsideGeometry(proposedPosition, boundary, 12 / screenScale)
+                ? offset
+                : [0, 0]
+            offsets.set(
+                member.center.id,
+                [baseOffset[0] + clusterOffset[0], baseOffset[1] + clusterOffset[1]],
+            )
         })
     }
 
@@ -394,12 +545,14 @@ export default function Mapa({
     selectedRegionKey,
     selectedCenterId,
     zoomScale,
+    viewScale,
     onFeatureSelect,
     onCenterSelect,
     onLoadError,
 }: MapProps) {
     const [features, setFeatures] = useState<MapFeature[]>([])
     const [loading, setLoading] = useState(true)
+    const [hoveredStateId, setHoveredStateId] = useState<string | null>(null)
 
     useEffect(() => {
         let cancelled = false
@@ -438,15 +591,66 @@ export default function Mapa({
         () => projection ? getLabelCandidates(features, projection.point) : [],
         [features, projection],
     )
+    const stateMarkers = useMemo(() => {
+        if (!projection || selectedRegionKey) return []
+
+        return features.flatMap((feature) => {
+            if (feature.properties.kind === 'neighbor') return []
+            const stateKey = feature.properties.databaseName ?? feature.properties.mapName ?? feature.properties.name
+            const stateCenters = centers.filter((center) => normalize(center.estado) === normalize(stateKey))
+            if (stateCenters.length === 0) return []
+            const anchor = getInteriorPoint(feature.geometry)
+            if (!anchor) return []
+
+            return [{
+                feature,
+                position: projection.point(anchor),
+                count: stateCenters.reduce((total, center) => total + center.cantidad, 0),
+                inamujer: stateCenters.reduce((total, center) => total + center.cantidad_inamujer, 0),
+                ministerio: stateCenters.reduce((total, center) => total + center.cantidad_ministerio, 0),
+                otra: stateCenters.reduce((total, center) => total + center.cantidad_otra, 0),
+            }]
+        })
+    }, [centers, features, projection, selectedRegionKey])
+    const orderedStateMarkers = hoveredStateId
+        ? [
+            ...stateMarkers.filter(({ feature }) => feature.id !== hoveredStateId),
+            ...stateMarkers.filter(({ feature }) => feature.id === hoveredStateId),
+        ]
+        : stateMarkers
     const labelPlacements = useMemo(
-        () => getLabelPlacements(labelCandidates, selectedRegionKey, zoomScale),
-        [labelCandidates, selectedRegionKey, zoomScale],
+        () => getLabelPlacements(
+            labelCandidates,
+            selectedRegionKey,
+            zoomScale,
+            viewScale,
+            stateMarkers.map(({ position }) => position),
+        ),
+        [labelCandidates, selectedRegionKey, stateMarkers, viewScale, zoomScale],
+    )
+    const selectedFeature = useMemo(
+        () => features.find((feature) => {
+            const key = feature.properties.databaseName ?? feature.properties.mapName
+            return key !== null && key === selectedRegionKey
+        }) ?? null,
+        [features, selectedRegionKey],
+    )
+    const selectedRegionClipPath = useMemo(
+        () => selectedFeature && projection ? projection.path(selectedFeature.geometry) : null,
+        [projection, selectedFeature],
+    )
+    const projectedSelectedGeometry = useMemo(
+        () => selectedFeature && projection
+            ? projectGeometry(selectedFeature.geometry, projection.point)
+            : undefined,
+        [projection, selectedFeature],
     )
     const centerOffsets = useMemo(
-        () => (projection ? spreadOverlappingCenters(centers, projection.point) : new Map<number, [number, number]>()),
-        [centers, projection],
+        () => selectedRegionKey && projection
+            ? spreadOverlappingCenters(centers, projection.point, projectedSelectedGeometry, zoomScale, viewScale)
+            : new Map<number, [number, number]>(),
+        [centers, projectedSelectedGeometry, projection, selectedRegionKey, viewScale, zoomScale],
     )
-
     const selectCenter = (center: MapCenter) => {
         const matchingRegion = features.find(
             (feature) =>
@@ -488,6 +692,11 @@ export default function Mapa({
                         height={HEIGHT - PADDING * 2}
                     />
                 </clipPath>
+                {selectedRegionClipPath && (
+                    <clipPath id="map-selected-region-clip">
+                        <path d={selectedRegionClipPath} fillRule="evenodd" />
+                    </clipPath>
+                )}
                 <linearGradient
                     id="map-vegetation-gradient"
                     gradientUnits="userSpaceOnUse"
@@ -540,7 +749,7 @@ export default function Mapa({
                     <g
                         key={`label-${feature.id}`}
                         className="map-region-label-group"
-                        transform={keepScreenSizeTransform(position, zoomScale)}
+                        transform={keepScreenSizeTransform(position, zoomScale, viewScale)}
                         aria-hidden="true"
                     >
                         {(anchor[0] !== position[0] || anchor[1] !== position[1]) && (
@@ -558,13 +767,62 @@ export default function Mapa({
                     </g>
                 ))}
             </g>
-            <g className="map-centers" clipPath="url(#map-geography-clip)">
+            <g className="map-state-markers">
+                {orderedStateMarkers.map(({ feature, position, count, inamujer, ministerio, otra }) => {
+                    const title = feature.properties.mapName ?? feature.properties.name
+                    const markerScale = 0.8
+                    const tooltipPlacement = `${position[0] > WIDTH * 0.68 ? ' is-left' : ''}${position[1] < 190 ? ' is-below' : ''}`
+
+                    return (
+                        <g
+                            key={`state-marker-${feature.id}`}
+                            className="map-state-marker"
+                            transform={`translate(${position[0]} ${position[1]}) scale(${markerScale / (zoomScale * viewScale)})`}
+                            role="button"
+                            tabIndex={0}
+                            aria-label={`${title}: ${count} centros. INAMUJER: ${inamujer}, Ministerio: ${ministerio}, otras sedes: ${otra}`}
+                            aria-pressed={false}
+                            onMouseEnter={() => setHoveredStateId(feature.id)}
+                            onMouseLeave={() => setHoveredStateId(null)}
+                            onFocus={() => setHoveredStateId(feature.id)}
+                            onBlur={() => setHoveredStateId(null)}
+                            onClick={() => onFeatureSelect(feature.properties, featureElementId(feature.id))}
+                            onKeyDown={(event: KeyboardEvent<SVGGElement>) => {
+                                if (event.key === 'Enter' || event.key === ' ') {
+                                    event.preventDefault()
+                                    onFeatureSelect(feature.properties, featureElementId(feature.id))
+                                }
+                            }}
+                        >
+                            <path className="map-state-marker-pin" d="M0 19C-2 14-13 3-13-5a13 13 0 1 1 26 0c0 8-11 19-13 24Z" />
+                            <circle className="map-state-marker-center" cx="0" cy="-5" r="11" />
+                            <text className="map-state-marker-count" x="0" y="-1">{count}</text>
+                            <g
+                                className={`map-state-tooltip${tooltipPlacement}`}
+                                aria-hidden="true"
+                            >
+                                <rect width="226" height="132" rx="12" />
+                                <text className="map-state-tooltip-title" x="14" y="23">{title}</text>
+                                <text x="14" y="48">Centros registrados: {count}</text>
+                                <text x="14" y="69"><tspan className="map-state-tooltip-inamujer">●</tspan> INAMUJER: {inamujer}</text>
+                                <text x="14" y="90"><tspan className="map-state-tooltip-ministerio">●</tspan> Ministerio: {ministerio}</text>
+                                <text x="14" y="111"><tspan className="map-state-tooltip-otra">●</tspan> Otros: {otra}</text>
+                            </g>
+                        </g>
+                    )
+                })}
+            </g>
+            <g
+                className="map-centers"
+                clipPath={selectedRegionClipPath ? 'url(#map-selected-region-clip)' : 'url(#map-geography-clip)'}
+            >
                 {centers.map((center) => {
+                    if (!selectedRegionKey) return null
                     const [x, y] = projection.point([center.longitud, center.latitud])
                     const [offsetX, offsetY] = centerOffsets.get(center.id) ?? [0, 0]
                     const isSelected = center.id === selectedCenterId
                     const label = `${center.nombre}, ${center.parroquia}, ${center.municipio}, ${center.estado}`
-                    const visibleMarkerScale = Math.min(2.6, Math.max(1, zoomScale / 1.4))
+                    const visibleMarkerScale = 1.2
                     const markerColor = {
                         INAMUJER: '#ff4f9a',
                         MINISTERIO: '#c084fc',
@@ -576,7 +834,7 @@ export default function Mapa({
                             key={center.id}
                             id={`center-${center.id}`}
                             className={`map-center map-center--${center.tipo_organismo.toLowerCase()}${isSelected ? ' is-selected' : ''}`}
-                            transform={`translate(${x + offsetX / zoomScale} ${y + offsetY / zoomScale}) scale(${visibleMarkerScale / zoomScale})`}
+                            transform={`translate(${x + offsetX / (zoomScale * viewScale)} ${y + offsetY / (zoomScale * viewScale)}) scale(${visibleMarkerScale / (zoomScale * viewScale)})`}
                             role="button"
                             tabIndex={0}
                             aria-label={label}
@@ -600,6 +858,12 @@ export default function Mapa({
                                 style={{ fill: markerColor, fillOpacity: 1 }}
                                 fillRule="evenodd"
                             />
+                            {center.cantidad > 1 && (
+                                <>
+                                    <circle className="map-center-count-badge" cx="6" cy="-6" r="6" />
+                                    <text className="map-center-count" x="6" y="-3.7">{center.cantidad}</text>
+                                </>
+                            )}
                             <title>{label}</title>
                         </g>
                     )

@@ -41,7 +41,7 @@ function Directory() {
 		: []
 	const municipalityOptionsLoading = Boolean(selectedState) &&
 		(loadingMunicipalities || directoryMunicipalities?.estado !== selectedState)
-	const [count, setCount] = useState<{ total_defensoras: number; total_centros: number; total_estados: number; total_municipios: number; estado: string | null } | null>(null)
+	const [count, setCount] = useState<{ total_defensoras: number; total_centros: number; total_estados: number; total_municipios: number; total_parroquias: number; estado: string | null } | null>(null)
 	const currentCount = count?.estado === (selectedState || null) ? count : null
 	const observer = useRef<IntersectionObserver | null>(null)
 
@@ -193,15 +193,15 @@ function Directory() {
 
 	const statistics = selectedState
 		? [
-			{ label: 'Defensoras', value: currentCount?.total_defensoras ?? '—' },
 			{ label: 'Centros', value: currentCount?.total_centros ?? '—' },
 			{ label: 'Municipios', value: currentCount?.total_municipios ?? '—' },
+			{ label: 'Defensoras', value: currentCount?.total_defensoras ?? '—' },
 		]
 		: [
 			{ label: 'Centros', value: currentCount?.total_centros ?? '—' },
 			{ label: 'Estados', value: currentCount?.total_estados ?? '—' },
 			{ label: 'Municipios', value: currentCount?.total_municipios ?? '—' },
-			{ label: 'Defensoras', value: currentCount?.total_defensoras ?? '—' },
+			{ label: 'Parroquias', value: currentCount?.total_parroquias ?? '—' },
 		]
 
 	return (
@@ -244,8 +244,8 @@ function Directory() {
 				<>
 					<section className="border-y border-[#c2addc]/30 bg-gradient-to-r from-[#f5f0fa] via-background to-[#eee5f7] px-4 py-5 dark:from-[#241d32] dark:via-background dark:to-[#302341] md:px-8">
 						<div className="container mx-auto max-w-5xl">
-							<div className="flex flex-col items-stretch justify-center gap-4 sm:flex-row sm:items-end">
-								<div className="w-full sm:max-w-64">
+							<div className="flex flex-col items-stretch justify-center gap-4 lg:flex-row lg:items-end">
+								<div className="w-full lg:max-w-64">
 									<p className="mb-2 text-sm font-medium text-muted-foreground">Estado</p>
 									<div className="flex min-h-11 items-center gap-2 rounded-xl border border-[#c2addc]/50 bg-background/80 px-3.5 shadow-sm">
 										<MapPin className="h-4 w-4 shrink-0 text-[#8969b3]" aria-hidden="true" />
@@ -253,62 +253,76 @@ function Directory() {
 									</div>
 								</div>
 
-								<div className="w-full sm:max-w-64">
-									<label htmlFor="municipality-filter" className="mb-2 block text-sm font-medium text-muted-foreground">
-										Filtrar por municipio
-									</label>
-									<Select
-										value={selectedMunicipality}
-										onValueChange={handleSelectMunicipality}
-										disabled={municipalityOptionsLoading || municipalitiesForState.length === 0}
-									>
-										<SelectTrigger
-											id="municipality-filter"
-											className="h-11 w-full rounded-xl border-[#c2addc]/50 bg-background/80 shadow-sm transition-all hover:border-[#8969b3]/60 hover:shadow-md focus-visible:border-[#8969b3] focus-visible:ring-[#8969b3]/30"
+								<div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+									<div className="w-full sm:w-64">
+										<label htmlFor="municipality-filter" className="mb-2 block text-sm font-medium text-muted-foreground">
+											Municipio
+										</label>
+										<Select
+											value={selectedMunicipality}
+											onValueChange={handleSelectMunicipality}
+											disabled={municipalityOptionsLoading || municipalitiesForState.length === 0}
 										>
-											<span className="flex min-w-0 items-center gap-2">
-												<MapPin className="h-4 w-4 shrink-0 text-[#8969b3]" aria-hidden="true" />
-												<SelectValue
-													placeholder={
-														municipalityOptionsLoading
-															? 'Buscando municipios con centros...'
-															: municipalityError
-																? 'No se pudieron cargar municipios'
-																: municipalitiesForState.length > 0
-																	? 'Todos los municipios'
-																	: 'No hay centros registrados'
-													}
-												/>
-											</span>
-										</SelectTrigger>
-										<SelectContent
-											className="municipality-select-content"
-											style={{
-												'--municipality-exit-duration': `${Math.max(170, municipalitiesForState.length * 22 + 140)}ms`,
-											} as CSSProperties}
+											<SelectTrigger
+												id="municipality-filter"
+												className="h-auto min-h-11 w-full min-w-0 rounded-xl border-[#c2addc]/50 bg-background/80 whitespace-normal shadow-sm transition-all hover:border-[#8969b3]/60 hover:shadow-md focus-visible:border-[#8969b3] focus-visible:ring-[#8969b3]/30"
+											>
+												<span className="flex min-w-0 flex-1 items-center gap-2 whitespace-normal">
+													<MapPin className="h-4 w-4 shrink-0 text-[#8969b3]" aria-hidden="true" />
+													<SelectValue
+														className="min-w-0 flex-1 whitespace-normal text-left [overflow-wrap:anywhere]"
+														placeholder={
+															municipalityOptionsLoading
+																? 'Buscando municipios con centros...'
+																: municipalityError
+																	? 'No se pudieron cargar municipios'
+																	: municipalitiesForState.length > 0
+																		? 'Todos los municipios'
+																		: 'No hay centros registrados'
+														}
+													/>
+												</span>
+											</SelectTrigger>
+											<SelectContent
+												className="municipality-select-content"
+												style={{
+													'--municipality-exit-duration': `${Math.max(170, municipalitiesForState.length * 22 + 140)}ms`,
+												} as CSSProperties}
+											>
+												<SelectGroup>
+													<SelectLabel>Municipios de {selectedStateName}</SelectLabel>
+													{municipalitiesForState.map((municipality, index, municipalities) => (
+														<SelectItem
+															key={municipality}
+															value={municipality}
+															className="municipality-select-item"
+															style={{
+																'--municipality-enter-delay': `${index * 28}ms`,
+																'--municipality-exit-delay': `${(municipalities.length - index - 1) * 20}ms`,
+															} as CSSProperties}
+														>
+															{municipality}
+														</SelectItem>
+													))}
+												</SelectGroup>
+											</SelectContent>
+										</Select>
+										{municipalityError && (
+											<p className="mt-2 text-sm text-destructive" role="alert">
+												{municipalityError}
+											</p>
+										)}
+									</div>
+									{selectedMunicipality && (
+										<Button
+											type="button"
+											variant="outline"
+											size="sm"
+											className="h-11 shrink-0 whitespace-nowrap"
+											onClick={handleClearMunicipality}
 										>
-											<SelectGroup>
-												<SelectLabel>Municipios de {selectedStateName}</SelectLabel>
-												{municipalitiesForState.map((municipality, index, municipalities) => (
-													<SelectItem
-														key={municipality}
-														value={municipality}
-														className="municipality-select-item"
-														style={{
-															'--municipality-enter-delay': `${index * 28}ms`,
-															'--municipality-exit-delay': `${(municipalities.length - index - 1) * 20}ms`,
-														} as CSSProperties}
-													>
-														{municipality}
-													</SelectItem>
-												))}
-											</SelectGroup>
-										</SelectContent>
-									</Select>
-									{municipalityError && (
-										<p className="mt-2 text-sm text-destructive" role="alert">
-											{municipalityError}
-										</p>
+											Ver todos los municipios
+										</Button>
 									)}
 								</div>
 							</div>
@@ -325,11 +339,6 @@ function Directory() {
 									{directories.length} resultado{directories.length !== 1 ? 's' : ''} cargado{directories.length !== 1 ? 's' : ''}
 								</p>
 							</div>
-							{selectedMunicipality && (
-								<Button variant="outline" size="sm" onClick={handleClearMunicipality}>
-									Ver todos los municipios
-								</Button>
-							)}
 						</header>
 
 						{loading ? (

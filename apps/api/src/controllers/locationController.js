@@ -53,12 +53,17 @@ export const parroquiasByMunicipio = async (request, reply) => {
         }
 
         const response = await query(
-            `SELECT p.nombre
-             FROM parroquias p
-             JOIN municipios m ON m.id = p.municipio_id
-             JOIN estados e ON e.id = m.estado_id
-             WHERE e.nombre = $1 AND m.nombre = $2
-             ORDER BY p.nombre ASC`,
+            `SELECT nombre
+             FROM (
+                 SELECT p.nombre, 0 AS prioridad
+                 FROM parroquias p
+                 JOIN municipios m ON m.id = p.municipio_id
+                 JOIN estados e ON e.id = m.estado_id
+                 WHERE e.nombre = $1 AND m.nombre = $2
+                 UNION
+                 SELECT 'Por Confirmar', 1
+             ) opciones
+             ORDER BY prioridad, nombre`,
             [estado, municipio]
         )
         return reply.code(200).send({ status: 'OK', data: response.rows.map((r) => r.nombre) })

@@ -1,4 +1,5 @@
 import { authenticate } from '../middlewares/authMiddleware.js'
+import { getCenterImage, uploadCenterImage } from '../controllers/mediaController.js'
 import {
   getDirectories,
   getDirectoryById,
@@ -26,6 +27,7 @@ export default async function (fastify) {
   fastify.get('/state-counts', getDirectoryStateCounts)
   fastify.get('/municipalities', getDirectoryMunicipalities)
   fastify.get('/:id', getDirectoryById)
+  fastify.get('/images/:filename', getCenterImage)
 
   // Protected routes: require authentication
   fastify.post('/', { preHandler: authenticate }, createDirectory)
@@ -41,6 +43,10 @@ export default async function (fastify) {
   fastify.get('/admin/filters', { preHandler: authenticate }, getAdminFilters)
   fastify.get('/admin/centers/:id', { preHandler: authenticate }, getAdminCenterById)
   fastify.post('/admin/check-duplicate', { preHandler: authenticate }, checkCenterDuplicate)
+  fastify.post('/admin/images', {
+    preHandler: authenticate,
+    bodyLimit: 7 * 1024 * 1024,
+  }, uploadCenterImage)
   fastify.post('/admin/centers', { preHandler: authenticate }, createAdminCenter)
   fastify.put('/admin/centers/:id', { preHandler: authenticate }, updateAdminCenter)
   fastify.delete('/admin/centers/:id', { preHandler: authenticate }, deleteAdminCenter)
