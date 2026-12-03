@@ -26,7 +26,7 @@ Aplicación web para consultar directorios de centros de atención, explorar sed
 
    Los registros se conservan diferenciados en `tipo_registro` (`DIRECTORIO` o `MAPA`) y con su origen en `fuente`/`fuente_id`. No se fusionan automáticamente coincidencias entre ambos conjuntos: los esquemas no comparten una clave confiable para identificar una misma sede, y una unión aproximada podría borrar datos de contacto o ubicación. Los registros sospechosos de duplicidad deben compararse y consolidarse explícitamente antes de eliminar cualquiera.
 
-3. Configura las variables de entorno de la API en `apps/api/.env`: `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD` y `DB_NAME` para PostgreSQL; `JWT_SECRET`, `ACCESS_TOKEN_EXPIRATION`, `REFRESH_TOKEN_EXPIRATION`, `ACCESS_COOKIE_NAME` y `REFRESH_COOKIE_NAME` para autenticación. `PORT` y `CORS_URL` permiten configurar el puerto y el origen de la web. No guardes credenciales reales en el repositorio.
+3. Configura las variables de entorno de la API en `apps/api/.env`: `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD` y `DB_NAME` para PostgreSQL; `JWT_SECRET`, `ACCESS_TOKEN_EXPIRATION`, `REFRESH_TOKEN_EXPIRATION`, `ACCESS_COOKIE_NAME` y `REFRESH_COOKIE_NAME` para autenticación. `PORT` y `CORS_URL` permiten configurar el puerto y el origen de la web. `MEDIA_STORAGE_DIR` permite indicar una carpeta persistente para las imágenes subidas; si se omite, se usa `apps/api/uploads`. En producción, configura un disco persistente para esta carpeta o las imágenes no sobrevivirán a un redeploy. No guardes credenciales reales en el repositorio.
 
    La API escucha por defecto en el puerto `3001`; Vite publica la web en `http://localhost:3000` y redirige las solicitudes `/api` a la API.
 
@@ -80,6 +80,8 @@ Las rutas públicas del directorio usan el prefijo `/api/directory`:
 | `GET /api/directory/all` | Consulta de todos los directorios, utilizada por vistas que requieren el conjunto completo. |
 
 Las operaciones `POST`, `PUT` y `DELETE` sobre `/api/directory` requieren autenticación. Los endpoints se implementan en `apps/api/src/routes/directory.js` y `apps/api/src/controllers/directoryController.js`. Los formularios de alta y edición permiten guardar latitud y longitud opcionales; deben ingresarse ambas y estar dentro de los rangos geográficos válidos. El mapa incluye los centros de mapa existentes y agrupa los registros de directorio georreferenciados que comparten municipio, dirección y coordenadas, por lo que un nuevo registro con ubicación aparece automáticamente. Si el mapa ya está abierto, al volver a su pestaña se actualiza; también se puede solicitar la actualización manualmente.
+
+El formulario de centros permite conservar una URL externa o cargar una imagen JPG, PNG o WebP desde el equipo. Las imágenes locales se optimizan a WebP, se guardan en la API (máximo 15 MB de origen y 5 MB después de optimizar) y el campo URL se completa con `/api/directory/images/:filename`. La carga requiere autenticación; la lectura es pública para que el mapa y el directorio puedan mostrar las imágenes.
 
 ## Compilación y lint
 
