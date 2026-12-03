@@ -1,12 +1,15 @@
 import { type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 
+type DialogConfirmVariant = 'default' | 'destructive'
+
 type DialogProps = {
   open: boolean
   title: string
   description?: string
   confirmText?: string
   cancelText?: string
+  confirmVariant?: DialogConfirmVariant
   children?: ReactNode
   onClose: () => void
   onConfirm: () => void
@@ -19,6 +22,7 @@ export function Dialog({
   description,
   confirmText = 'Confirmar',
   cancelText = 'Cancelar',
+  confirmVariant = 'default',
   children,
   onClose,
   onConfirm,
@@ -35,10 +39,10 @@ export function Dialog({
         </div>
         {children && <div className="mb-4">{children}</div>}
         <div className="flex flex-col gap-3 sm:flex-row sm:justify-end">
-          <Button variant="outline" onClick={onClose} disabled={loading}>
+          <Button type="button" variant="outline" onClick={onClose} disabled={loading}>
             {cancelText}
           </Button>
-          <Button onClick={onConfirm} disabled={loading}>
+          <Button type="button" variant={confirmVariant} onClick={onConfirm} disabled={loading}>
             {loading ? 'Espere...' : confirmText}
           </Button>
         </div>

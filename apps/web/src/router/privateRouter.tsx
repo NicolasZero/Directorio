@@ -9,13 +9,15 @@ const DirectoryForm = React.lazy(() => import('@/modules/directory/page/addDirec
 const EditClass = React.lazy(() => import('@/modules/classes/page/classList'))
 const ClassForm = React.lazy(() => import('@/modules/classes/page/addClass.tsx'))
 const NewsAdminList = React.lazy(() => import('@/modules/news/page/newsAdminList.tsx'))
+const DenounceList = React.lazy(() => import('@/modules/denounce/page/denounceList.tsx'))
 const NewsForm = React.lazy(() => import('@/modules/news/page/newsForm.tsx'))
 const UserList = React.lazy(() => import('@/modules/user/page/userList.tsx'))
+const FileManager = React.lazy(() => import('@/modules/files/pages/fileManager.tsx'))
 const AdminLayout = React.lazy(() => import('@/layout/adminLayout.tsx'))
 const EditAbout = React.lazy(() => import('@/modules/about/page/editAbout.tsx'))
 
 export default function PrivateRouter() {
-    const { status } = useAuth()
+    const { status, user } = useAuth()
     if (status === 'checking') return <Loading />
     if (status !== 'authenticated') return <Navigate to="/auth/login" replace />
 
@@ -30,8 +32,13 @@ export default function PrivateRouter() {
                 <Route path='clases/nuevo' element={<ClassForm />} />
                 <Route path='clases/editar/:id' element={<ClassForm />} />
                 <Route path='noticias' element={<NewsAdminList />} />
+                <Route
+                    path='denuncias'
+                    element={user?.role === 'Administrador' ? <DenounceList /> : <Navigate to="/admin/inicio" replace />}
+                />
                 <Route path='noticias/nuevo' element={<NewsForm />} />
                 <Route path='noticias/editar/:id' element={<NewsForm />} />
+                <Route path='archivos' element={<FileManager />} />
                 <Route path='usuarios' element={<UserList />} />
                 <Route path='about' element={<EditAbout />} />
             </Route>

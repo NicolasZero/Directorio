@@ -456,7 +456,7 @@ export default function AddDirectory() {
                     <div className='flex flex-col lg:flex-row lg:justify-between lg:items-start gap-8'>
                         <Badge
                             variant="outline"
-                            className="mb-4 bg-rose-100 text-rose-700 dark:bg-rose-900 dark:text-rose-50"
+                            className="mb-4 bg-violet-100 text-violet-700 dark:bg-violet-900 dark:text-violet-50"
                         >
                             <Building2 className="w-3 h-3 mr-1" />
                             {isEdit ? 'Editar centro' : 'Registro de centro'}
@@ -809,7 +809,7 @@ export default function AddDirectory() {
                                     href={coordinateMapUrl}
                                     target="_blank"
                                     rel="noreferrer"
-                                    className="inline-flex shrink-0 items-center gap-2 text-sm font-medium text-rose-700 underline-offset-4 hover:underline dark:text-rose-300"
+                                    className="inline-flex shrink-0 items-center gap-2 text-sm font-medium text-violet-700 underline-offset-4 hover:underline dark:text-violet-300"
                                 >
                                     Probar ubicación
                                     <ExternalLink className="h-4 w-4" aria-hidden="true" />
@@ -944,8 +944,8 @@ export default function AddDirectory() {
                                     <Card key={index} className="hover:shadow-md transition-shadow">
                                         <CardContent className="p-4 flex items-center justify-between gap-3">
                                             <div className="flex items-center gap-3">
-                                                <div className="w-10 h-10 rounded-full bg-rose-100 dark:bg-rose-900 flex items-center justify-center shrink-0">
-                                                    <FileText className="w-5 h-5 text-rose-600 dark:text-rose-100" />
+                                                <div className="w-10 h-10 rounded-full bg-violet-100 dark:bg-violet-900 flex items-center justify-center shrink-0">
+                                                    <FileText className="w-5 h-5 text-violet-600 dark:text-violet-100" />
                                                 </div>
                                                 <span className="font-medium text-sm">{servicio}</span>
                                             </div>
@@ -997,8 +997,8 @@ export default function AddDirectory() {
                                     <Card key={index} className="hover:shadow-md transition-shadow">
                                         <CardContent className="p-4 flex items-center justify-between gap-3">
                                             <div className="flex items-center gap-3">
-                                                <div className="w-10 h-10 rounded-full bg-rose-100 dark:bg-rose-900 flex items-center justify-center shrink-0">
-                                                    <AlertCircle className="w-5 h-5 text-rose-600 dark:text-rose-100" />
+                                                <div className="w-10 h-10 rounded-full bg-violet-100 dark:bg-violet-900 flex items-center justify-center shrink-0">
+                                                    <AlertCircle className="w-5 h-5 text-violet-600 dark:text-violet-100" />
                                                 </div>
                                                 <span className="font-medium text-sm">{requisito}</span>
                                             </div>

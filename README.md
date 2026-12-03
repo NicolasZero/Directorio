@@ -16,7 +16,7 @@ Aplicación web para consultar directorios de centros de atención, explorar sed
    pnpm install
    ```
 
-2. Crea y configura una base de datos PostgreSQL. En una instalación nueva, ejecuta `db/create_table.sql`, `db/inster_data.sql` y `db/parroquias.sql`; después carga `db/insert_directorios.sql`, luego `db/data_centros.sql` y finalmente crea las vistas con `db/create_view.sql`. Son scripts SQL planos: ejecútalos desde el Query Tool de pgAdmin o con `psql`, no con `pg_restore`.
+2. Crea y configura una base de datos PostgreSQL. En una instalación nueva, ejecuta `db/create_table.sql`, `db/inster_data.sql` y `db/parroquias.sql`; después carga `db/insert_directorios.sql`, luego `db/data_centros.sql`, `db/5_crear_denounce_cases.sql` y finalmente crea las vistas con `db/create_view.sql`. Son scripts SQL planos: ejecútalos desde el Query Tool de pgAdmin o con `psql`, no con `pg_restore`. Ejecuta también `db/5_crear_denounce_cases.sql` en las bases existentes para habilitar el formulario de denuncias.
 
    `db/data_centros.sql` completa la dirección, descripción y coordenadas de los 133 registros de directorio suministrados sin reemplazar sus teléfonos ni correos. Agrupa los registros asociados a una misma sede para mostrar una sola ubicación en el mapa y elimina, dentro de la transacción, únicamente los 19 registros de prueba conocidos (`MAPA` / `CENTRO_ATENCION`, IDs de origen 1–19). El script se cancela si falta alguno de los 133 registros, si las ubicaciones no corresponden al estado indicado, si el conjunto de prueba está incompleto o si tiene datos relacionados. Realiza un respaldo antes de ejecutarlo.
 
@@ -102,3 +102,18 @@ Para ejecutar ESLint en la aplicación web:
 ```bash
 pnpm --filter web lint
 ```
+
+Las noticias nuevas se guardan como `Borrador`; solo el rol `Administrador`
+puede consultar esos borradores. La API pública muestra únicamente noticias
+`Publicadas`. Un Administrador puede cambiar el estado al editar una noticia.
+El estado se agrega con `ALTER TABLE` idempotente al ejecutar de nuevo
+`db/create_table.sql`; las noticias existentes conservan el estado
+`Publicado`.
+
+El editor permite aplicar formato, color y tamaño de texto, insertar enlaces y
+elegir imágenes de la biblioteca o subir archivos JPG, PNG, WEBP o GIF de hasta
+5 MB. Las imágenes se guardan en `apps/api/uploads/news/` y se sirven desde
+`/api/news/images/:filename`; la carga y biblioteca requieren una sesión
+autorizada para gestionar noticias. Este directorio se excluye de Git: en
+producción hay que montarlo como almacenamiento persistente y respaldarlo
+junto con la base de datos.

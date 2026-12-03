@@ -8,7 +8,7 @@ const MainLayout = () => {
         <div className="min-h-screen w-full flex flex-col">
             <Header />
             <Navbar />
-            <main className="w-full flex-1">
+            <main className="w-full flex-1 pb-3">
                 <Outlet />
             </main>
             <Footer />

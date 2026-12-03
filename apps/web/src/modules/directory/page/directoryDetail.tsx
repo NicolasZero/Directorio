@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useParams, useSearchParams } from 'react-router'
+import { Link, useParams, useSearchParams } from 'react-router'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -12,7 +12,8 @@ import {
   User,
   Building2,
   FileText,
-  AlertCircle
+  AlertCircle,
+  ArrowLeft
 } from 'lucide-react'
 import { type DirectoryDetailData } from '../schemes/directory'
 import { FacebookLogoIcon, InstagramLogoIcon, LinkedinLogoIcon, TiktokLogoIcon, TwitterLogoIcon, WhatsappLogoIcon, YoutubeLogoIcon } from '@phosphor-icons/react'
@@ -163,6 +164,17 @@ function DirectoryDetail() {
   return (
     <>
       <BackArrowButton to={returnToDirectory} ariaLabel="Volver al directorio" className="m-2 sm:m-4" />
+      <Button
+        variant="ghost"
+        size="sm"
+        className="m-4 text-violet-600 hover:text-violet-700 hover:bg-violet-200"
+        asChild
+      >
+        <Link to="/directorio">
+          <ArrowLeft className="w-4 h-4 mr-2" />
+          Volver al Directorio
+        </Link>
+      </Button>
 
       {/* Encabezado: info + imágenes (izquierda) y mapa (derecha) */}
       <section className="px-4 sm:px-8 pb-8 flex flex-col lg:flex-row items-start gap-8">
@@ -365,8 +377,8 @@ function DirectoryDetail() {
           {directorio.servicios?.map((servicio, index) => (
             <Card key={index} className="hover:shadow-md transition-shadow">
               <CardContent className="p-4 flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-rose-100 dark:bg-rose-900 flex items-center justify-center shrink-0">
-                  <FileText className="w-5 h-5 text-rose-600 dark:text-rose-100" />
+                <div className="w-10 h-10 rounded-full bg-violet-100 dark:bg-violet-900 flex items-center justify-center shrink-0">
+                  <FileText className="w-5 h-5 text-violet-600 dark:text-violet-100" />
                 </div>
                 <span className="font-medium">{servicio}</span>
               </CardContent>
@@ -375,8 +387,8 @@ function DirectoryDetail() {
           {directorio.servicios?.length === 0 || !directorio.servicios && (
             <Card>
               <CardContent className="p-4 flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-rose-100 dark:bg-rose-900 flex items-center justify-center shrink-0">
-                  <FileText className="w-5 h-5 text-rose-600 dark:text-rose-100" />
+                <div className="w-10 h-10 rounded-full bg-violet-100 dark:bg-violet-900 flex items-center justify-center shrink-0">
+                  <FileText className="w-5 h-5 text-violet-600 dark:text-violet-100" />
                 </div>
                 <span className="font-medium">No hay servicios especificados</span>
               </CardContent>
@@ -403,8 +415,8 @@ function DirectoryDetail() {
               {directorio.responsables?.length ? (
                 directorio.responsables.map((responsable, index) => (
                   <div key={index} className="flex items-center gap-4 p-3 rounded-lg bg-muted/50">
-                    <div className="w-12 h-12 rounded-full bg-rose-100 dark:bg-rose-900 flex items-center justify-center">
-                      <User className="w-6 h-6 text-rose-600 dark:text-rose-100" />
+                    <div className="w-12 h-12 rounded-full bg-violet-100 dark:bg-violet-900 flex items-center justify-center">
+                      <User className="w-6 h-6 text-violet-600 dark:text-violet-100" />
                     </div>
                     <div>
                       <p className="font-medium">{responsable.nombre}</p>
@@ -422,7 +434,7 @@ function DirectoryDetail() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <AlertCircle className="w-5 h-5 text-rose-600" />
+              <AlertCircle className="w-5 h-5 text-violet-600" />
               Requisitos de Atención
             </CardTitle>
             <CardDescription>
@@ -434,8 +446,8 @@ function DirectoryDetail() {
               <ul className="space-y-3">
                 {directorio.requisitos.map((requisito, index) => (
                   <li key={index} className="flex items-start gap-3">
-                    <div className="w-6 h-6 rounded-full bg-rose-100 dark:bg-rose-900 flex items-center justify-center shrink-0 mt-0.5">
-                      <span className="text-xs font-bold text-rose-600 dark:text-rose-100">{index + 1}</span>
+                    <div className="w-6 h-6 rounded-full bg-violet-100 dark:bg-violet-900 flex items-center justify-center shrink-0 mt-0.5">
+                      <span className="text-xs font-bold text-violet-600 dark:text-violet-100">{index + 1}</span>
                     </div>
                     <span className="text-muted-foreground">{requisito}</span>
                   </li>
@@ -455,14 +467,14 @@ function DirectoryDetail() {
           {directorio.redes?.length ? (
             directorio.redes.map((red, index) => (
               <div key={index} className="flex items-center gap-4 p-3 rounded-lg border bg-card">
-                <div className="w-12 h-12 rounded-full bg-rose-100 dark:bg-rose-900 flex items-center justify-center">
-                  {red.icono === 'Facebook' && <FacebookLogoIcon className="w-6 h-6 text-rose-600 dark:text-rose-100" />}
-                  {red.icono === 'Instagram' && <InstagramLogoIcon className="w-6 h-6 text-rose-600 dark:text-rose-100" />}
-                  {red.icono === 'Twitter' && <TwitterLogoIcon className="w-6 h-6 text-rose-600 dark:text-rose-100" />}
-                  {red.icono === 'Whatsapp' && <WhatsappLogoIcon className="w-6 h-6 text-rose-600 dark:text-rose-100" />}
-                  {red.icono === 'Tiktok' && <TiktokLogoIcon className="w-6 h-6 text-rose-600 dark:text-rose-100" />}
-                  {red.icono === 'Linkedin' && <LinkedinLogoIcon className="w-6 h-6 text-rose-600 dark:text-rose-100" />}
-                  {red.icono === 'Youtube' && <YoutubeLogoIcon className="w-6 h-6 text-rose-600 dark:text-rose-100" />}
+                <div className="w-12 h-12 rounded-full bg-violet-100 dark:bg-violet-900 flex items-center justify-center">
+                  {red.icono === 'Facebook' && <FacebookLogoIcon className="w-6 h-6 text-violet-600 dark:text-violet-100" />}
+                  {red.icono === 'Instagram' && <InstagramLogoIcon className="w-6 h-6 text-violet-600 dark:text-violet-100" />}
+                  {red.icono === 'Twitter' && <TwitterLogoIcon className="w-6 h-6 text-violet-600 dark:text-violet-100" />}
+                  {red.icono === 'Whatsapp' && <WhatsappLogoIcon className="w-6 h-6 text-violet-600 dark:text-violet-100" />}
+                  {red.icono === 'Tiktok' && <TiktokLogoIcon className="w-6 h-6 text-violet-600 dark:text-violet-100" />}
+                  {red.icono === 'Linkedin' && <LinkedinLogoIcon className="w-6 h-6 text-violet-600 dark:text-violet-100" />}
+                  {red.icono === 'Youtube' && <YoutubeLogoIcon className="w-6 h-6 text-violet-600 dark:text-violet-100" />}
                 </div>
                 <div>
                   <p className="font-medium">{red.nombre}</p>
