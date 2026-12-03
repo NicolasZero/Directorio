@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
     ExternalLink,
+    Building2,
     House,
     MapPin,
     RefreshCw,
@@ -18,6 +19,12 @@ import { TransformComponent, TransformWrapper } from 'react-zoom-pan-pinch'
 import type { ReactZoomPanPinchContentRef } from 'react-zoom-pan-pinch'
 import Map from '@/modules/map/components/map'
 import type { MapCenter, MapFeatureProperties } from '@/modules/map/components/map'
+import {
+    getOrganismTypeLabel,
+    ORGANISM_TYPE_OPTIONS,
+    type MapOrganismType,
+    type OrganismType,
+} from '@/modules/map/constants/organismTypes'
 import '@/modules/map/assets/style.css'
 
 interface ApiResponse {
@@ -33,6 +40,25 @@ type ZoomToElement = (node: string, scale?: number, animationTime?: number) => v
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
     typeof value === 'object' && value !== null
+
+const isOrganismType = (value: unknown): value is OrganismType =>
+    ORGANISM_TYPE_OPTIONS.some((option) => option.value === value)
+
+const isMapOrganismType = (value: unknown): value is MapOrganismType =>
+    value === 'MIXTO' || isOrganismType(value)
+
+const parseOrganismTypes = (value: unknown): MapCenter['tipos_organismo'] => {
+    if (!Array.isArray(value)) {
+        throw new Error('La API devolvió tipos de organismo con formato inválido.')
+    }
+
+    return value.map((entry): MapCenter['tipos_organismo'][number] => {
+        if (!isRecord(entry) || typeof entry.id !== 'number' || !isOrganismType(entry.tipo_organismo)) {
+            throw new Error('La API devolvió un tipo de organismo inválido.')
+        }
+        return { id: entry.id, tipo_organismo: entry.tipo_organismo }
+    })
+}
 
 const parseDefensoras = (value: unknown): MapCenter['defensoras'] => {
     if (!Array.isArray(value)) {
@@ -80,9 +106,7 @@ const parseCenter = (value: unknown): MapCenter => {
         organismo,
         tipo_organismo,
         cantidad,
-        cantidad_inamujer,
-        cantidad_ministerio,
-        cantidad_otra,
+        tipos_organismo: rawTiposOrganismo,
         direccion,
         fotos: rawFotos,
         parroquia,
@@ -95,6 +119,7 @@ const parseCenter = (value: unknown): MapCenter => {
     } = value
 
     const defensoras = parseDefensoras(rawDefensoras)
+    const tipos_organismo = parseOrganismTypes(rawTiposOrganismo)
     if (!Array.isArray(rawFotos) || !rawFotos.every((foto) => typeof foto === 'string')) {
         throw new Error('La API devolvió imágenes de sede con formato inválido.')
     }
@@ -105,11 +130,8 @@ const parseCenter = (value: unknown): MapCenter => {
         typeof nombre !== 'string' ||
         !(typeof descripcion === 'string' || descripcion === null) ||
         typeof organismo !== 'string' ||
-        (tipo_organismo !== 'INAMUJER' && tipo_organismo !== 'MINISTERIO' && tipo_organismo !== 'OTRA') ||
+        !isMapOrganismType(tipo_organismo) ||
         typeof cantidad !== 'number' ||
-        typeof cantidad_inamujer !== 'number' ||
-        typeof cantidad_ministerio !== 'number' ||
-        typeof cantidad_otra !== 'number' ||
         typeof direccion !== 'string' ||
         typeof parroquia !== 'string' ||
         typeof municipio !== 'string' ||
@@ -128,9 +150,7 @@ const parseCenter = (value: unknown): MapCenter => {
         organismo,
         tipo_organismo,
         cantidad,
-        cantidad_inamujer,
-        cantidad_ministerio,
-        cantidad_otra,
+        tipos_organismo,
         direccion,
         fotos,
         parroquia,
@@ -275,13 +295,15 @@ const MapaInteractivo = () => {
     const mapCenters = selectedState ? filteredCenters : centers
     const totalCenters = centers.length
     const selectedStateCenterCounts = filteredCenters.reduce(
-        (counts, center) => ({
-            inamujer: counts.inamujer + center.cantidad_inamujer,
-            ministerio: counts.ministerio + center.cantidad_ministerio,
-            otra: counts.otra + center.cantidad_otra,
-        }),
-        { inamujer: 0, ministerio: 0, otra: 0 },
+        (counts, center) => {
+            center.tipos_organismo.forEach(({ tipo_organismo }) => {
+                counts.set(tipo_organismo, (counts.get(tipo_organismo) ?? 0) + 1)
+            })
+            return counts
+        },
+        new globalThis.Map<OrganismType, number>(ORGANISM_TYPE_OPTIONS.map(({ value }) => [value, 0])),
     )
+    const selectedStateMixedLocations = filteredCenters.filter((center) => center.tipo_organismo === 'MIXTO').length
     const selectedStateTotal = filteredCenters.reduce((total, center) => total + center.cantidad, 0)
     const mapViewScale = mapFrameWidth > 0
         ? Math.max(0.1, Math.min(1, mapFrameWidth / MAP_VIEWBOX_WIDTH))
@@ -566,7 +588,7 @@ const MapaInteractivo = () => {
                                                                 {selectedCenter.organismo}
                                                             </p>
                                                         </div>
-                                                        <Badge variant="outline">{selectedCenter.tipo_organismo}</Badge>
+                                                        <Badge variant="outline">{getOrganismTypeLabel(selectedCenter.tipo_organismo)}</Badge>
                                                     </div>
 
                                                     <section className="map-detail-section">
@@ -661,7 +683,7 @@ const MapaInteractivo = () => {
                                                             <CardHeader className="pb-2">
                                                                 <div className="flex items-start justify-between gap-3">
                                                                     <CardTitle className="text-base">{center.nombre}</CardTitle>
-                                                                    <Badge variant="outline">{center.tipo_organismo}</Badge>
+                                                                    <Badge variant="outline">{getOrganismTypeLabel(center.tipo_organismo)}</Badge>
                                                                 </div>
                                                                 <p className="text-sm text-muted-foreground">{center.organismo}</p>
                                                             </CardHeader>
@@ -696,18 +718,24 @@ const MapaInteractivo = () => {
 
                             {selectedState && (
                                 <div className="map-legend" aria-label="Leyenda de tipos de sede">
-                                    <span>
-                                        <House aria-hidden="true" className="map-legend-icon map-legend-icon--inamujer" />
-                                        INAMUJER ({selectedStateCenterCounts.inamujer})
-                                    </span>
-                                    <span>
-                                        <House aria-hidden="true" className="map-legend-icon map-legend-icon--ministerio" />
-                                        Ministerio ({selectedStateCenterCounts.ministerio})
-                                    </span>
-                                    <span>
-                                        <House aria-hidden="true" className="map-legend-icon map-legend-icon--otra" />
-                                        Otras sedes ({selectedStateCenterCounts.otra})
-                                    </span>
+                                    {ORGANISM_TYPE_OPTIONS
+                                        .filter(({ value }) => (selectedStateCenterCounts.get(value) ?? 0) > 0)
+                                        .map(({ value, label, icon: Icon, color }) => (
+                                        <span key={value}>
+                                            <Icon
+                                                aria-hidden="true"
+                                                className="map-legend-icon"
+                                                style={{ color }}
+                                            />
+                                            {label} ({selectedStateCenterCounts.get(value) ?? 0})
+                                        </span>
+                                    ))}
+                                    {selectedStateMixedLocations > 0 && (
+                                        <span>
+                                            <Building2 aria-hidden="true" className="map-legend-icon" style={{ color: '#64748b' }} />
+                                            Sedes con tipos combinados ({selectedStateMixedLocations})
+                                        </span>
+                                    )}
                                 </div>
                             )}
                         </>

@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { KeyboardEvent, MouseEvent } from 'react'
+import { Building2 } from 'lucide-react'
+import type { MapOrganismType, OrganismType } from '../constants/organismTypes'
+import { ORGANISM_TYPE_COLORS, ORGANISM_TYPE_OPTIONS } from '../constants/organismTypes'
 
 type Position = [number, number]
 type PolygonCoordinates = Position[][]
@@ -30,11 +33,9 @@ export interface MapCenter {
     nombre: string
     descripcion: string | null
     organismo: string
-    tipo_organismo: 'INAMUJER' | 'MINISTERIO' | 'OTRA'
+    tipo_organismo: MapOrganismType
     cantidad: number
-    cantidad_inamujer: number
-    cantidad_ministerio: number
-    cantidad_otra: number
+    tipos_organismo: { id: number; tipo_organismo: OrganismType }[]
     direccion: string
     fotos: string[]
     parroquia: string
@@ -607,14 +608,15 @@ export default function Mapa({
             if (stateCenters.length === 0) return []
             const anchor = getInteriorPoint(feature.geometry)
             if (!anchor) return []
+            const typeCount = new Set(
+                stateCenters.flatMap((center) => center.tipos_organismo.map(({ tipo_organismo }) => tipo_organismo)),
+            ).size
 
             return [{
                 feature,
                 position: projection.point(anchor),
                 count: stateCenters.reduce((total, center) => total + center.cantidad, 0),
-                inamujer: stateCenters.reduce((total, center) => total + center.cantidad_inamujer, 0),
-                ministerio: stateCenters.reduce((total, center) => total + center.cantidad_ministerio, 0),
-                otra: stateCenters.reduce((total, center) => total + center.cantidad_otra, 0),
+                typeCount,
             }]
         })
     }, [centers, features, projection, selectedRegionKey])
@@ -774,7 +776,7 @@ export default function Mapa({
                 ))}
             </g>
             <g className="map-state-markers">
-                {orderedStateMarkers.map(({ feature, position, count, inamujer, ministerio, otra }) => {
+                {orderedStateMarkers.map(({ feature, position, count, typeCount }) => {
                     const title = feature.properties.mapName ?? feature.properties.name
                     const markerScale = 0.8
                     const tooltipPlacement = `${position[0] > WIDTH * 0.68 ? ' is-left' : ''}${position[1] < 190 ? ' is-below' : ''}`
@@ -786,7 +788,7 @@ export default function Mapa({
                             transform={`translate(${position[0]} ${position[1]}) scale(${markerScale / (zoomScale * viewScale)})`}
                             role="button"
                             tabIndex={0}
-                            aria-label={`${title}: ${count} centros. INAMUJER: ${inamujer}, Ministerio: ${ministerio}, otras sedes: ${otra}`}
+                            aria-label={`${title}: ${count} centros en ${typeCount} tipos de organismo`}
                             aria-pressed={false}
                             onMouseEnter={() => setHoveredStateId(feature.id)}
                             onMouseLeave={() => setHoveredStateId(null)}
@@ -807,12 +809,10 @@ export default function Mapa({
                                 className={`map-state-tooltip${tooltipPlacement}`}
                                 aria-hidden="true"
                             >
-                                <rect width="226" height="132" rx="12" />
+                                <rect width="226" height="84" rx="12" />
                                 <text className="map-state-tooltip-title" x="14" y="23">{title}</text>
                                 <text x="14" y="48">Centros registrados: {count}</text>
-                                <text x="14" y="69"><tspan className="map-state-tooltip-inamujer">●</tspan> INAMUJER: {inamujer}</text>
-                                <text x="14" y="90"><tspan className="map-state-tooltip-ministerio">●</tspan> Ministerio: {ministerio}</text>
-                                <text x="14" y="111"><tspan className="map-state-tooltip-otra">●</tspan> Otros: {otra}</text>
+                                <text x="14" y="69">Tipos de organismo: {typeCount}</text>
                             </g>
                         </g>
                     )
@@ -820,7 +820,7 @@ export default function Mapa({
             </g>
             <g
                 className="map-centers"
-                clipPath={selectedRegionClipPath ? 'url(#map-selected-region-clip)' : 'url(#map-geography-clip)'}
+                clipPath="url(#map-geography-clip)"
             >
                 {centers.map((center) => {
                     if (!selectedRegionKey) return null
@@ -829,11 +829,11 @@ export default function Mapa({
                     const isSelected = center.id === selectedCenterId
                     const label = `${center.nombre}, ${center.parroquia}, ${center.municipio}, ${center.estado}`
                     const visibleMarkerScale = 1.2
-                    const markerColor = {
-                        INAMUJER: '#ff4f9a',
-                        MINISTERIO: '#c084fc',
-                        OTRA: '#fbbf24',
-                    }[center.tipo_organismo]
+                    const markerColor = ORGANISM_TYPE_COLORS[center.tipo_organismo]
+                    const organismType = ORGANISM_TYPE_OPTIONS.find(
+                        ({ value }) => value === center.tipo_organismo,
+                    )
+                    const Icon = organismType?.icon ?? Building2
 
                     return (
                         <g
@@ -841,6 +841,7 @@ export default function Mapa({
                             id={`center-${center.id}`}
                             className={`map-center map-center--${center.tipo_organismo.toLowerCase()}${isSelected ? ' is-selected' : ''}`}
                             transform={`translate(${x + offsetX / (zoomScale * viewScale)} ${y + offsetY / (zoomScale * viewScale)}) scale(${visibleMarkerScale / (zoomScale * viewScale)})`}
+                            style={{ color: markerColor }}
                             role="button"
                             tabIndex={0}
                             aria-label={label}
@@ -857,17 +858,19 @@ export default function Mapa({
                                 }
                             }}
                         >
-                            <circle className="map-center-hit-area" r="11" />
-                            <path
+                            <circle className="map-center-hit-area" r="13" />
+                            <Icon
                                 className="map-center-icon"
-                                d="M-8 -1 0 -7.5 8 -1 6.5 0.8 6.5 7 -6.5 7 -6.5 0.8 -8 -1Z M-1.6 7V2H1.6V7Z"
-                                style={{ fill: markerColor, fillOpacity: 1 }}
-                                fillRule="evenodd"
+                                x="-12"
+                                y="-12"
+                                width="24"
+                                height="24"
+                                aria-hidden="true"
                             />
                             {center.cantidad > 1 && (
                                 <>
-                                    <circle className="map-center-count-badge" cx="6" cy="-6" r="6" />
-                                    <text className="map-center-count" x="6" y="-3.7">{center.cantidad}</text>
+                                    <circle className="map-center-count-badge" cx="12" cy="-12" r="4" />
+                                    <text className="map-center-count" x="12" y="-10.5">{center.cantidad}</text>
                                 </>
                             )}
                             <title>{label}</title>

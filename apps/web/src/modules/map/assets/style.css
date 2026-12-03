@@ -81,17 +81,17 @@
 }
 
 .map-center-icon {
-    stroke: #4f3478;
-    stroke-width: 0.55;
-    fill-opacity: 1;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linecap: round;
     stroke-linejoin: round;
 }
 
 .map-center:hover .map-center-icon,
 .map-center:focus-visible .map-center-icon,
 .map-center.is-selected .map-center-icon {
-    stroke: #f3e8ff;
-    stroke-width: 1.1;
+    stroke-width: 2.4;
     filter: drop-shadow(0 0 3px rgb(229 208 255 / 75%));
 }
 
@@ -199,18 +199,6 @@
     fill: #fff;
     font-size: 14px;
     font-weight: 750;
-}
-
-.map-state-tooltip .map-state-tooltip-inamujer {
-    fill: #ff4f9a;
-}
-
-.map-state-tooltip .map-state-tooltip-ministerio {
-    fill: #c084fc;
-}
-
-.map-state-tooltip .map-state-tooltip-otra {
-    fill: #fbbf24;
 }
 
 .map-center-count-badge {
@@ -480,22 +468,10 @@
 
 .map-legend-icon {
     display: inline-block;
-    width: 0.72rem;
-    height: 0.72rem;
-    flex: 0 0 0.72rem;
+    width: 1rem;
+    height: 1rem;
+    flex: 0 0 1rem;
     stroke-width: 2.5;
-}
-
-.map-legend-icon--inamujer {
-    color: #ff4f9a;
-}
-
-.map-legend-icon--ministerio {
-    color: #c084fc;
-}
-
-.map-legend-icon--otra {
-    color: #fbbf24;
 }
 
 @keyframes map-panel-enter {

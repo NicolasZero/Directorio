@@ -10,7 +10,24 @@ CREATE TABLE IF NOT EXISTS centros (
     nombre varchar NOT NULL,
     descripcion text,
     organismo varchar,
-    tipo_organismo varchar CHECK (tipo_organismo IN ('INAMUJER', 'MINISTERIO', 'OTRA')),
+    tipo_organismo varchar CHECK (tipo_organismo IN (
+        'INAMUJER',
+        'MINISTERIO',
+        'CAFIM',
+        'CAFIM_UAIM',
+        'UAIM',
+        'CIAC',
+        'INSTITUTO_MUJER',
+        'CENTRO_MUNICIPAL_MUJER',
+        'JUSTICIA_DEFENSORIA',
+        'GOBIERNO_LOCAL',
+        'GOBIERNO_REGIONAL',
+        'CASA_MUJER',
+        'SALUD_MATERNO',
+        'BANMUJER',
+        'AUTOGOBIERNO_COMUNAL',
+        'FUNDACION_ENLACE'
+    )),
     direccion varchar,
     telefono varchar,
     correo varchar,
@@ -110,7 +127,14 @@ INSERT INTO centros (
 )
 SELECT
     (SELECT COALESCE(MAX(id), 0) FROM directorios) + c.id,
-    'MAPA', c.nombre, c.descripcion, c.organismo, c.tipo_organismo, c.direccion,
+    'MAPA', c.nombre, c.descripcion, c.organismo,
+    CASE
+        WHEN c.id IN (1, 5, 6, 17) THEN 'INAMUJER'
+        WHEN c.id IN (2, 19) THEN 'MINISTERIO'
+        WHEN c.id = 7 THEN 'CAFIM'
+        ELSE 'INSTITUTO_MUJER'
+    END,
+    c.direccion,
     e.id, m.id, c.parroquia_id, c.latitud, c.longitud, c.calificacion,
     'CENTRO_ATENCION', c.id, c.created_at
 FROM centros_atencion c

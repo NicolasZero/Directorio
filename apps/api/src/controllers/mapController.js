@@ -9,11 +9,11 @@ export const getMapCenters = async (_request, reply) => {
           c.nombre,
           c.descripcion,
           c.organismo,
-          COALESCE(c.tipo_organismo, 'OTRA') AS tipo_organismo,
+          c.tipo_organismo,
           1::integer AS cantidad,
-          (COALESCE(c.tipo_organismo, 'OTRA') = 'INAMUJER')::integer AS cantidad_inamujer,
-          (COALESCE(c.tipo_organismo, 'OTRA') = 'MINISTERIO')::integer AS cantidad_ministerio,
-          (COALESCE(c.tipo_organismo, 'OTRA') = 'OTRA')::integer AS cantidad_otra,
+          jsonb_build_array(
+            jsonb_build_object('id', c.id, 'tipo_organismo', c.tipo_organismo)
+          ) AS tipos_organismo,
           c.direccion,
           ARRAY(
             SELECT image_url
@@ -53,13 +53,11 @@ export const getMapCenters = async (_request, reply) => {
           STRING_AGG(DISTINCT COALESCE(NULLIF(BTRIM(c.organismo), ''), c.nombre), ' / '
             ORDER BY COALESCE(NULLIF(BTRIM(c.organismo), ''), c.nombre)) AS organismo,
           CASE
-            WHEN COUNT(DISTINCT COALESCE(c.tipo_organismo, 'OTRA')) = 1 THEN MAX(COALESCE(c.tipo_organismo, 'OTRA'))
-            ELSE 'OTRA'
+            WHEN COUNT(DISTINCT c.tipo_organismo) = 1 THEN MAX(c.tipo_organismo)
+            ELSE 'MIXTO'
           END AS tipo_organismo,
           COUNT(DISTINCT c.id)::integer AS cantidad,
-          COUNT(DISTINCT c.id) FILTER (WHERE COALESCE(c.tipo_organismo, 'OTRA') = 'INAMUJER')::integer AS cantidad_inamujer,
-          COUNT(DISTINCT c.id) FILTER (WHERE COALESCE(c.tipo_organismo, 'OTRA') = 'MINISTERIO')::integer AS cantidad_ministerio,
-          COUNT(DISTINCT c.id) FILTER (WHERE COALESCE(c.tipo_organismo, 'OTRA') = 'OTRA')::integer AS cantidad_otra,
+          jsonb_agg(DISTINCT jsonb_build_object('id', c.id, 'tipo_organismo', c.tipo_organismo)) AS tipos_organismo,
           MAX(c.direccion) AS direccion,
           ARRAY(
             SELECT image_url
