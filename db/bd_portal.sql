@@ -175,12 +175,6 @@ CREATE TABLE IF NOT EXISTS news (
    updated_at timestamp DEFAULT NOW()
 );
 
-ALTER TABLE news
-   ADD COLUMN IF NOT EXISTS status varchar NOT NULL DEFAULT 'Publicado';
-
-ALTER TABLE news
-   ADD COLUMN IF NOT EXISTS carousel_images text[] NOT NULL DEFAULT '{}';
-
 CREATE TABLE IF NOT EXISTS course_modules (
     id integer PRIMARY KEY NOT NULL UNIQUE GENERATED ALWAYS AS IDENTITY (START WITH 1),
     course_id integer NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
@@ -284,30 +278,6 @@ CREATE TABLE IF NOT EXISTS denounce_cases (
     updated_at timestamptz NOT NULL DEFAULT NOW(),
     CONSTRAINT denounce_cases_priority_check CHECK (priority IN ('Baja', 'Media', 'Alta'))
 );
-
-ALTER TABLE denounce_cases
-    ADD COLUMN IF NOT EXISTS priority varchar(10) NOT NULL DEFAULT 'Media';
-
-DO $$
-BEGIN
-    IF NOT EXISTS (
-        SELECT 1
-        FROM pg_constraint
-        WHERE conname = 'denounce_cases_priority_check'
-          AND conrelid = 'denounce_cases'::regclass
-    ) THEN
-        ALTER TABLE denounce_cases
-            ADD CONSTRAINT denounce_cases_priority_check
-            CHECK (priority IN ('Baja', 'Media', 'Alta'));
-    END IF;
-END
-$$;
-
-UPDATE denounce_cases
-SET priority = 'Alta'
-WHERE (form_data->>'age') ~ '^[0-9]+$'
-  AND (form_data->>'age')::integer < 17
-  AND priority <> 'Alta';
 
 CREATE INDEX IF NOT EXISTS denounce_cases_status_created_at_idx
     ON denounce_cases (status, created_at DESC);
