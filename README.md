@@ -16,13 +16,13 @@ Aplicación web para consultar directorios de centros de atención, explorar sed
    pnpm install
    ```
 
-2. Crea y configura una base de datos PostgreSQL. En una instalación nueva, ejecuta `db/create_table.sql`, `db/inster_data.sql` y `db/parroquias.sql`; después carga `db/insert_directorios.sql`, luego `db/data_centros.sql`, `db/5_crear_denounce_cases.sql` y finalmente crea las vistas con `db/create_view.sql`. Son scripts SQL planos: ejecútalos desde el Query Tool de pgAdmin o con `psql`, no con `pg_restore`. Ejecuta también `db/5_crear_denounce_cases.sql` en las bases existentes para habilitar el formulario de denuncias.
+2. Crea una base de datos PostgreSQL vacía. Para una instalación nueva, ejecuta `db/bd_portal.sql` y luego `db/migracion_data.sql`, en ese orden. Son scripts SQL planos: ejecútalos desde el Query Tool de pgAdmin o con `psql`, no con `pg_restore`. El primer archivo crea el esquema, tablas, índices y vistas; el segundo carga los datos base, el catálogo territorial, las 133 defensoras y sus centros con sus ubicaciones y tipos de organismo.
 
-   `db/data_centros.sql` completa la dirección, descripción y coordenadas de los 133 registros de directorio suministrados sin reemplazar sus teléfonos ni correos. Agrupa los registros asociados a una misma sede para mostrar una sola ubicación en el mapa y elimina, dentro de la transacción, únicamente los 19 registros de prueba conocidos (`MAPA` / `CENTRO_ATENCION`, IDs de origen 1–19). El script se cancela si falta alguno de los 133 registros, si las ubicaciones no corresponden al estado indicado, si el conjunto de prueba está incompleto o si tiene datos relacionados. Realiza un respaldo antes de ejecutarlo.
+   `migracion_data.sql` es una carga inicial transaccional, no una actualización de una base existente: valida que las tablas de datos estén vacías y revierte toda la carga si detecta datos incompletos o inconsistentes. Las ubicaciones de algunos municipios son referenciales y deben confirmarse antes de usarlas para navegación presencial. El script no carga datos de prueba.
 
-   En una base que ya tiene los 133 registros de directorio y las 19 sedes de prueba, basta con ejecutar `db/data_centros.sql` una vez. Para conservar la ubicación enriquecida si luego vuelves a cargar `db/insert_directorios.sql`, su actualización idempotente respeta la descripción y dirección de los registros que ya tienen coordenadas. Las coordenadas indicadas como referencias de ciudad para ciertos municipios de Táchira, Trujillo y Zulia son aproximadas y deben confirmarse en terreno.
+   La carga incluye un usuario administrador inicial; cambia su contraseña antes de publicar el sistema y nunca reutilices credenciales de desarrollo en producción.
 
-   Si ya tienes una base creada con las tablas `directorios` y `centros_atencion`, haz primero un respaldo PostgreSQL y luego ejecuta una sola vez `db/migrate_directorios_centros.sql`. La migración copia ambos conjuntos y sus servicios, responsables, redes y requisitos a `centros` y sus tablas relacionadas; valida los conteos y solo entonces elimina las tablas antiguas dentro de la misma transacción. Si encuentra datos existentes en las tablas destino o faltan tablas de origen, se cancela sin borrar las fuentes. Los scripts de carga actuales ya apuntan a la nueva tabla y pueden volver a ejecutarse sin duplicar registros, gracias a `fuente` y `fuente_id`.
+   Si ya tienes una base en uso, no ejecutes estos archivos sobre ella. Realiza primero un respaldo y prepara una migración específica a partir de una copia verificada de esa base; los datos que no estén versionados en este repositorio (por ejemplo, noticias, cursos o usuarios creados después) deben respaldarse y migrarse por separado.
 
    Los registros se conservan diferenciados en `tipo_registro` (`DIRECTORIO` o `MAPA`) y con su origen en `fuente`/`fuente_id`. No se fusionan automáticamente coincidencias entre ambos conjuntos: los esquemas no comparten una clave confiable para identificar una misma sede, y una unión aproximada podría borrar datos de contacto o ubicación. Los registros sospechosos de duplicidad deben compararse y consolidarse explícitamente antes de eliminar cualquiera.
 
@@ -106,9 +106,9 @@ pnpm --filter web lint
 Las noticias nuevas se guardan como `Borrador`; solo el rol `Administrador`
 puede consultar esos borradores. La API pública muestra únicamente noticias
 `Publicadas`. Un Administrador puede cambiar el estado al editar una noticia.
-El estado se agrega con `ALTER TABLE` idempotente al ejecutar de nuevo
-`db/create_table.sql`; las noticias existentes conservan el estado
-`Publicado`.
+El estado está definido en `db/bd_portal.sql` para instalaciones nuevas. No
+vuelvas a ejecutar el esquema como sustituto de una migración de una base
+existente.
 
 El editor permite aplicar formato, color y tamaño de texto, insertar enlaces y
 elegir imágenes de la biblioteca o subir archivos JPG, PNG, WEBP o GIF de hasta
