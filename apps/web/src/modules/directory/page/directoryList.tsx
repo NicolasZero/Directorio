@@ -208,7 +208,7 @@ export default function EditDirectory() {
         <div className="grid gap-4 md:grid-cols-[auto_1fr_auto] md:items-end mb-4">
           <div>
             <p className="text-sm text-muted-foreground">Total de centros</p>
-            <p className="text-3xl font-bold text-rose-600">{total}</p>
+            <p className="text-3xl font-bold text-violet-600">{total}</p>
           </div>
 
           {/* Filtros encadenados */}
@@ -297,7 +297,7 @@ export default function EditDirectory() {
               Limpiar
             </Button>
             <Link to="/admin/directorio/nuevo" className="block">
-              <Button size="sm" className="font-bold bg-rose-600 hover:bg-rose-700">
+              <Button size="sm" className="font-bold bg-violet-600 hover:bg-violet-700">
                 Agregar centro
                 <Plus className="ml-1 h-4 w-4" />
               </Button>
@@ -379,7 +379,7 @@ export default function EditDirectory() {
                         <p className="text-xs text-muted-foreground truncate">{center.direccion}</p>
                       </TableCell>
                       <TableCell className="max-w-[14rem]">
-                        <p className="truncate font-medium text-rose-700 dark:text-rose-300">
+                        <p className="truncate font-medium text-violet-700 dark:text-violet-300">
                           {center.organismo}
                         </p>
                       </TableCell>
@@ -390,7 +390,7 @@ export default function EditDirectory() {
                         </p>
                       </TableCell>
                       <TableCell>
-                        <Badge className="bg-rose-50 text-rose-700 dark:bg-rose-900 dark:text-rose-100">
+                        <Badge variant='outline' className="bg-violet-50 text-violet-700 dark:bg-violet-900 dark:text-violet-100">
                           {center.defensoras?.length ?? 0} defensora{(center.defensoras?.length ?? 0) === 1 ? '' : 's'}
                         </Badge>
                       </TableCell>

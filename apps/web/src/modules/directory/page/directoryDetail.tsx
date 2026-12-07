@@ -151,7 +151,7 @@ function DirectoryDetail() {
         {/* Info principal + galería: entra desde la izquierda */}
         <div className="flex-1 min-w-0 w-full">
           <div className="detail-anim-left">
-            <Badge variant="outline" className="mb-4 bg-rose-100 text-rose-700 dark:bg-rose-900 dark:text-rose-50">
+            <Badge variant="outline" className="mb-4 bg-violet-100 text-violet-700 dark:bg-violet-900 dark:text-violet-50">
               <Building2 className="w-3 h-3 mr-1" />
               Detalles
             </Badge>
@@ -160,17 +160,17 @@ function DirectoryDetail() {
             </h1>
             <div className="flex flex-wrap gap-2 mb-6">
               {directorio.estado && (
-                <Badge variant="outline" title='Estado' className="bg-rose-100 text-rose-700 dark:bg-rose-900 dark:text-rose-50 border-rose-200 dark:border-0">
+                <Badge variant="outline" title='Estado' className="bg-violet-100 text-violet-700 dark:bg-violet-900 dark:text-violet-50 border-violet-200 dark:border-0">
                   {directorio.estado}
                 </Badge>
               )}
               {directorio.municipio && (
-                <Badge variant="outline" title='Municipio' className="bg-rose-100 text-rose-700 dark:bg-rose-900 dark:text-rose-50 border-rose-200 dark:border-0">
+                <Badge variant="outline" title='Municipio' className="bg-violet-100 text-violet-700 dark:bg-violet-900 dark:text-violet-50 border-violet-200 dark:border-0">
                   {directorio.municipio}
                 </Badge>
               )}
               {directorio.parroquia && (
-                <Badge variant="outline" title='Parroquia' className="bg-rose-100 text-rose-700 dark:bg-rose-900 dark:text-rose-50 border-rose-200 dark:border-0">
+                <Badge variant="outline" title='Parroquia' className="bg-violet-100 text-violet-700 dark:bg-violet-900 dark:text-violet-50 border-violet-200 dark:border-0">
                   {directorio.parroquia}
                 </Badge>
               )}
@@ -201,8 +201,8 @@ function DirectoryDetail() {
 
           {/* Dirección: debajo de las imágenes/mapa de la columna izquierda */}
           <div className="detail-anim-left detail-anim-delay-4 mt-6 flex items-start gap-3 rounded-2xl border bg-card p-4 shadow-sm">
-            <div className="w-10 h-10 rounded-full bg-rose-100 dark:bg-rose-900 flex items-center justify-center shrink-0">
-              <MapPin className="w-5 h-5 text-rose-600 dark:text-rose-100" />
+            <div className="w-10 h-10 rounded-full bg-violet-100 dark:bg-violet-900 flex items-center justify-center shrink-0">
+              <MapPin className="w-5 h-5 text-violet-600 dark:text-violet-100" />
             </div>
             <div>
               <p className="font-medium text-sm">Dirección</p>
@@ -215,7 +215,7 @@ function DirectoryDetail() {
           {selectedDefensora && (
             <section
               key={selectedDefensora.id}
-              className="detail-anim-up mt-5 rounded-2xl border border-rose-200/70 bg-gradient-to-br from-card via-card to-rose-50/70 p-5 shadow-lg dark:border-rose-900/60 dark:to-rose-950/30"
+              className="detail-anim-up mt-5 rounded-2xl border border-violet-200/70 bg-gradient-to-br from-card via-card to-violet-50/70 p-5 shadow-lg dark:border-violet-900/60 dark:to-violet-950/30"
               aria-live="polite"
               aria-label={`Datos de la Defensora ${defensoras.findIndex((defensora) => defensora.id === selectedDefensora.id) + 1}`}
             >
@@ -226,9 +226,9 @@ function DirectoryDetail() {
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="flex min-w-0 items-center gap-3 rounded-xl border bg-background/80 p-3">
-                  <Phone className="h-5 w-5 shrink-0 text-rose-600" aria-hidden="true" />
+                  <Phone className="h-5 w-5 shrink-0 text-violet-600" aria-hidden="true" />
                   {selectedDefensora.telefono ? (
-                    <a href={telephoneHref ?? undefined} className="break-all text-sm font-medium text-rose-600 hover:underline">
+                    <a href={telephoneHref ?? undefined} className="break-all text-sm font-medium text-violet-600 hover:underline">
                       {selectedDefensora.telefono}
                     </a>
                   ) : (
@@ -236,9 +236,9 @@ function DirectoryDetail() {
                   )}
                 </div>
                 <div className="flex min-w-0 items-center gap-3 rounded-xl border bg-background/80 p-3">
-                  <Mail className="h-5 w-5 shrink-0 text-rose-600" aria-hidden="true" />
+                  <Mail className="h-5 w-5 shrink-0 text-violet-600" aria-hidden="true" />
                   {selectedDefensora.correo ? (
-                    <a href={`mailto:${selectedDefensora.correo}`} className="break-all text-sm font-medium text-rose-600 hover:underline">
+                    <a href={`mailto:${selectedDefensora.correo}`} className="break-all text-sm font-medium text-violet-600 hover:underline">
                       {selectedDefensora.correo}
                     </a>
                   ) : (
@@ -247,7 +247,7 @@ function DirectoryDetail() {
                 </div>
               </div>
               {telephoneHref && (
-                <Button asChild className="mt-4 w-full bg-rose-600 font-bold hover:bg-rose-700">
+                <Button asChild className="mt-4 w-full bg-violet-600 font-bold hover:bg-violet-700">
                   <a href={telephoneHref}>
                     <Phone className="mr-2 h-4 w-4" />
                     Llamar Ahora
@@ -286,7 +286,7 @@ function DirectoryDetail() {
                       aria-label={`Seleccionar Defensora ${index + 1}`}
                       onClick={() => setSelectedDefensoraId(defensora.id)}
                     >
-                      <User className="mr-3 h-5 w-5 shrink-0 text-rose-600" aria-hidden="true" />
+                      <User className="mr-3 h-5 w-5 shrink-0 text-violet-600" aria-hidden="true" />
                       <span>Defensora {index + 1}</span>
                     </Button>
                   ))}
@@ -297,21 +297,21 @@ function DirectoryDetail() {
               ) : (
                 <>
                   <div className="flex items-start gap-3">
-                    <Phone className="w-5 h-5 text-rose-500 mt-0.5" />
+                    <Phone className="w-5 h-5 text-violet-500 mt-0.5" />
                     <div>
                       <p className="font-medium text-sm">Teléfono</p>
-                      <a href={`tel:${directorio.telefono}`} className="text-sm text-rose-600 hover:text-rose-700">
+                      <a href={`tel:${directorio.telefono}`} className="text-sm text-violet-600 hover:text-violet-700">
                         {directorio.telefono || 'No hay teléfono disponible'}
                       </a>
                     </div>
                   </div>
                   <div className="flex items-start gap-3">
-                    <Mail className="w-5 h-5 text-rose-500 mt-0.5" />
+                    <Mail className="w-5 h-5 text-violet-500 mt-0.5" />
                     <div>
                       <p className="font-medium text-sm">Correo</p>
                       <a
                         href={`mailto:${directorio.correo}`}
-                        className="text-sm text-rose-600 hover:text-rose-700"
+                        className="text-sm text-violet-600 hover:text-violet-700"
                       >
                         {directorio.correo || 'No hay correo disponible'}
                       </a>
@@ -320,7 +320,7 @@ function DirectoryDetail() {
                 </>
               )}
               <div className="flex items-start gap-3">
-                <Clock className="w-5 h-5 text-rose-500 mt-0.5" />
+                <Clock className="w-5 h-5 text-violet-500 mt-0.5" />
                 <div>
                   <p className="font-medium text-sm">Horario</p>
                   <p className="text-sm text-muted-foreground">
@@ -366,7 +366,7 @@ function DirectoryDetail() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <User className="w-5 h-5 text-rose-600" />
+              <User className="w-5 h-5 text-violet-600" />
               Directora del Centro
             </CardTitle>
             <CardDescription>

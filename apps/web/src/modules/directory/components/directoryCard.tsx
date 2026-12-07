@@ -70,7 +70,7 @@ function DirectoryCard({
 								{directorio.direccion}
 							</span>
 						</div>
-						<div className="flex items-center gap-2 text-sm text-rose-500">
+						<div className="flex items-center gap-2 text-sm text-violet-500">
 							<UsersRound className="h-4 w-4 shrink-0" />
 							<span className="font-medium">
 								{directorio.cantidad_defensoras} defensora{directorio.cantidad_defensoras === 1 ? '' : 's'} en este centro

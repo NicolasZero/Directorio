@@ -79,7 +79,7 @@ export default function LocationMap({ latitud, longitud, estado, municipio }: Lo
         <div className="overflow-hidden rounded-2xl border bg-background shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/60 px-4 py-2.5">
                 <div className="flex items-center gap-2 text-sm font-medium">
-                    <MapPin className="h-4 w-4 text-rose-600" />
+                    <MapPin className="h-4 w-4 text-violet-600" />
                     Ubicación del centro
                 </div>
                 {(estado || municipio) && (

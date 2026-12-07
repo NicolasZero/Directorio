@@ -476,7 +476,7 @@ export default function AddDirectory() {
                 </header>
 
                 {formError && (
-                    <div className="mx-4 sm:mx-8 mb-4 rounded-3xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+                    <div className="mx-4 sm:mx-8 mb-4 rounded-3xl border border-violet-200 bg-violet-50 px-4 py-3 text-sm text-violet-700">
                         {formError}
                     </div>
                 )}
@@ -859,8 +859,8 @@ export default function AddDirectory() {
                         {defensoras.map((defensora, index) => (
                             <Card key={defensora.id ?? `nueva-${index}`}>
                                 <CardContent className="p-4 grid gap-4 md:grid-cols-[auto_1fr_1fr_auto] items-end">
-                                    <div className="flex h-11 w-11 items-center justify-center rounded-full bg-rose-100 dark:bg-rose-900">
-                                        <span className="text-sm font-bold text-rose-700 dark:text-rose-100">{index + 1}</span>
+                                    <div className="flex h-11 w-11 items-center justify-center rounded-full bg-violet-100 dark:bg-violet-900">
+                                        <span className="text-sm font-bold text-violet-700 dark:text-violet-100">{index + 1}</span>
                                     </div>
 
                                     <FormField label={`Correo de la defensora ${index + 1}`} htmlFor={`defensora-correo-${index}`}>
@@ -1066,14 +1066,14 @@ export default function AddDirectory() {
                         <div className="space-y-3">
                             {redes.map((red, index) => (
                                 <div key={index} className="flex items-center gap-4 p-3 rounded-lg bg-background max-w-xl">
-                                    <div className="w-12 h-12 rounded-full bg-rose-100 dark:bg-rose-900 flex items-center justify-center shrink-0">
-                                        {red.icono === 'Facebook' && <FacebookLogoIcon className="w-6 h-6 text-rose-600 dark:text-rose-100" />}
-                                        {red.icono === 'Instagram' && <InstagramLogoIcon className="w-6 h-6 text-rose-600 dark:text-rose-100" />}
-                                        {red.icono === 'Twitter' && <TwitterLogoIcon className="w-6 h-6 text-rose-600 dark:text-rose-100" />}
-                                        {red.icono === 'Whatsapp' && <WhatsappLogoIcon className="w-6 h-6 text-rose-600 dark:text-rose-100" />}
-                                        {red.icono === 'Tiktok' && <TiktokLogoIcon className="w-6 h-6 text-rose-600 dark:text-rose-100" />}
-                                        {red.icono === 'Linkedin' && <LinkedinLogoIcon className="w-6 h-6 text-rose-600 dark:text-rose-100" />}
-                                        {red.icono === 'Youtube' && <YoutubeLogoIcon className="w-6 h-6 text-rose-600 dark:text-rose-100" />}
+                                    <div className="w-12 h-12 rounded-full bg-violet-100 dark:bg-violet-900 flex items-center justify-center shrink-0">
+                                        {red.icono === 'Facebook' && <FacebookLogoIcon className="w-6 h-6 text-violet-600 dark:text-violet-100" />}
+                                        {red.icono === 'Instagram' && <InstagramLogoIcon className="w-6 h-6 text-violet-600 dark:text-violet-100" />}
+                                        {red.icono === 'Twitter' && <TwitterLogoIcon className="w-6 h-6 text-violet-600 dark:text-violet-100" />}
+                                        {red.icono === 'Whatsapp' && <WhatsappLogoIcon className="w-6 h-6 text-violet-600 dark:text-violet-100" />}
+                                        {red.icono === 'Tiktok' && <TiktokLogoIcon className="w-6 h-6 text-violet-600 dark:text-violet-100" />}
+                                        {red.icono === 'Linkedin' && <LinkedinLogoIcon className="w-6 h-6 text-violet-600 dark:text-violet-100" />}
+                                        {red.icono === 'Youtube' && <YoutubeLogoIcon className="w-6 h-6 text-violet-600 dark:text-violet-100" />}
                                     </div>
                                     <div className="flex-1 min-w-0">
                                         <p className="font-medium">{red.nombre}</p>
@@ -1099,7 +1099,7 @@ export default function AddDirectory() {
                         type="submit"
                         size="lg"
                         disabled={saving || Object.values(uploadingImages).some(Boolean)}
-                        className="font-bold bg-rose-600 hover:bg-rose-700"
+                        className="font-bold bg-violet-600 hover:bg-violet-700"
                     >
                         {saving ? 'Guardando...' : isEdit ? 'Guardar cambios' : 'Registrar centro'}
                     </Button>

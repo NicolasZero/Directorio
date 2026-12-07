@@ -627,7 +627,7 @@ const MapaInteractivo = () => {
                                                                             onClick={() => window.scrollTo(0, 0)}
                                                                             aria-label={`Ver el perfil de la defensora ${index + 1} en el directorio`}
                                                                         >
-                                                                            <House className="mr-2 h-4 w-4 text-rose-600" aria-hidden="true" />
+                                                                            <House className="mr-2 h-4 w-4 text-violet-600" aria-hidden="true" />
                                                                             Defensora {index + 1}
                                                                         </Link>
                                                                     </Button>
@@ -721,15 +721,15 @@ const MapaInteractivo = () => {
                                     {ORGANISM_TYPE_OPTIONS
                                         .filter(({ value }) => (selectedStateCenterCounts.get(value) ?? 0) > 0)
                                         .map(({ value, label, icon: Icon, color }) => (
-                                        <span key={value}>
-                                            <Icon
-                                                aria-hidden="true"
-                                                className="map-legend-icon"
-                                                style={{ color }}
-                                            />
-                                            {label} ({selectedStateCenterCounts.get(value) ?? 0})
-                                        </span>
-                                    ))}
+                                            <span key={value}>
+                                                <Icon
+                                                    aria-hidden="true"
+                                                    className="map-legend-icon"
+                                                    style={{ color }}
+                                                />
+                                                {label} ({selectedStateCenterCounts.get(value) ?? 0})
+                                            </span>
+                                        ))}
                                     {selectedStateMixedLocations > 0 && (
                                         <span>
                                             <Building2 aria-hidden="true" className="map-legend-icon" style={{ color: '#64748b' }} />

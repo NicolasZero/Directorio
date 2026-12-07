@@ -108,12 +108,12 @@ export default function LocationPicker({ latitud, longitud, onPick }: LocationPi
         <div className="overflow-hidden rounded-2xl border bg-background">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b bg-muted/60 px-4 py-3">
                 <div className="flex items-center gap-2 text-sm font-medium">
-                    <MapPin className="h-4 w-4 text-rose-600" />
+                    <MapPin className="h-4 w-4 text-violet-600" />
                     Ubicar centro en el mapa
                 </div>
                 <div className="flex items-center gap-2">
                     <span
-                        className={`text-xs ${pending ? 'font-medium text-rose-700 dark:text-rose-300' : 'text-muted-foreground'}`}
+                        className={`text-xs ${pending ? 'font-medium text-violet-700 dark:text-violet-300' : 'text-muted-foreground'}`}
                         role="status"
                         aria-live="polite"
                     >
