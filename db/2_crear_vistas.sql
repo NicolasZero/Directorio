@@ -102,3 +102,21 @@ SELECT
         WHERE o.course_id = c.id
     ) AS outcomes
 FROM courses c;
+
+CREATE OR REPLACE VIEW vista_ubicaciones AS
+SELECT
+    e.nombre AS estado,
+    e.id AS estado_id,
+    m.nombre AS municipio,
+    m.id AS municipio_id,
+    p.nombre AS parroquia,
+    p.id AS parroquia_id
+FROM estados e
+LEFT JOIN municipios m
+    ON m.estado_id = e.id
+LEFT JOIN parroquias p
+    ON p.municipio_id = m.id
+ORDER BY
+    e.nombre,
+    m.nombre,
+    p.nombre;
