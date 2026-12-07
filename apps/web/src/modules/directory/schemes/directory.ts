@@ -9,6 +9,12 @@ interface RedSocial {
   icono: string
 }
 
+export interface DirectoryDefensora {
+  id: number
+  correo: string | null
+  telefono: string | null
+}
+
 export interface DirectoryDetailData {
   id: number
   nombre: string
@@ -19,11 +25,12 @@ export interface DirectoryDetailData {
   municipio: string
   estado: string
   parroquia?: string | null
-  horario: string
+  horario: string | null
   latitud: number | null
   longitud: number | null
   foto?: string | null
   foto2?: string | null
+  defensoras?: DirectoryDefensora[] | null
   servicios?: string[]
   responsables?: Responsable[]
   redes?: RedSocial[]

@@ -27,7 +27,7 @@ const parseCoordinatePair = (latitude, longitude) => {
 const normalizeText = (value) => String(value ?? '').trim()
 
 // ============================================================
-// PUBLICO: listado paginado de defensoras (vista directorio)
+// PUBLICO: listado paginado de centros agrupados por organismo y ubicación
 // ============================================================
 export const getDirectories = async (request, reply) => {
   const { estado, municipio, search, page, limit } = request.query || {}
@@ -65,17 +65,57 @@ export const getDirectories = async (request, reply) => {
 
   try {
     const countResult = await query(
-      `SELECT COUNT(DISTINCT c.id)::integer AS total
-       FROM centros c
-       JOIN municipios m ON m.id = c.municipio_id
-       JOIN estados e ON e.id = m.estado_id
-       LEFT JOIN parroquias p ON p.id = c.parroquia_id
-       ${whereClause}`,
+      `WITH centros_filtrados AS (
+         SELECT
+           c.id,
+           LOWER(BTRIM(COALESCE(NULLIF(BTRIM(c.organismo), ''), c.nombre))) AS organismo_key,
+           c.estado_id,
+           c.municipio_id,
+           COALESCE(c.parroquia_id, 0) AS parroquia_key
+         FROM centros c
+         JOIN municipios m ON m.id = c.municipio_id
+         JOIN estados e ON e.id = m.estado_id
+         LEFT JOIN parroquias p ON p.id = c.parroquia_id
+         ${whereClause}
+       )
+       SELECT COUNT(*)::integer AS total
+       FROM (
+         SELECT organismo_key, estado_id, municipio_id, parroquia_key
+         FROM centros_filtrados
+         GROUP BY organismo_key, estado_id, municipio_id, parroquia_key
+       ) grupos`,
       filterValues
     )
 
     const response = await query(
-      `SELECT
+      `WITH centros_filtrados AS (
+         SELECT
+           c.id,
+           LOWER(BTRIM(COALESCE(NULLIF(BTRIM(c.organismo), ''), c.nombre))) AS organismo_key,
+           c.estado_id,
+           c.municipio_id,
+           COALESCE(c.parroquia_id, 0) AS parroquia_key
+         FROM centros c
+         JOIN municipios m ON m.id = c.municipio_id
+         JOIN estados e ON e.id = m.estado_id
+         LEFT JOIN parroquias p ON p.id = c.parroquia_id
+         ${whereClause}
+       ),
+       grupos AS (
+         SELECT
+           MIN(id) AS representante_id,
+           ARRAY_AGG(id ORDER BY id) AS centro_ids
+         FROM centros_filtrados
+         GROUP BY organismo_key, estado_id, municipio_id, parroquia_key
+       ),
+       grupos_paginados AS (
+         SELECT representante_id, centro_ids
+         FROM grupos grupo
+         JOIN centros representante ON representante.id = grupo.representante_id
+         ORDER BY representante.nombre, representante.id
+         LIMIT ${limitPlaceholder} OFFSET ${offsetPlaceholder}
+       )
+       SELECT
           c.id,
           c.nombre,
           c.descripcion,
@@ -91,18 +131,18 @@ export const getDirectories = async (request, reply) => {
           c.latitud::double precision AS latitud,
           c.longitud::double precision AS longitud,
           COALESCE(defensoras.total, 0)::integer AS cantidad_defensoras
-        FROM centros c
+        FROM grupos_paginados grupo
+        JOIN centros c ON c.id = grupo.representante_id
         JOIN municipios m ON m.id = c.municipio_id
         JOIN estados e ON e.id = m.estado_id
         LEFT JOIN parroquias p ON p.id = c.parroquia_id
         LEFT JOIN LATERAL (
           SELECT COUNT(*) AS total
           FROM defensoras d
-          WHERE d.centro_id = c.id AND d.eliminado = false
+          WHERE d.centro_id = ANY(grupo.centro_ids)
+            AND d.eliminado = false
         ) defensoras ON true
-        ${whereClause}
-        ORDER BY c.nombre, c.id
-        LIMIT ${limitPlaceholder} OFFSET ${offsetPlaceholder}`,
+        ORDER BY c.nombre, c.id`,
       values
     )
 
@@ -1137,7 +1177,23 @@ export const getDirectoryById = async (request, reply) => {
           c.direccion,
           c.foto,
           c.foto2,
-          c.horario,
+          COALESCE(
+            NULLIF(BTRIM(c.horario), ''),
+            (
+              SELECT NULLIF(BTRIM(c2.horario), '')
+              FROM centros c2
+              WHERE c2.tipo_registro = 'DIRECTORIO'
+                AND c2.eliminado = false
+                AND LOWER(BTRIM(COALESCE(NULLIF(BTRIM(c2.organismo), ''), c2.nombre))) =
+                    LOWER(BTRIM(COALESCE(NULLIF(BTRIM(c.organismo), ''), c.nombre)))
+                AND c2.estado_id = c.estado_id
+                AND c2.municipio_id = c.municipio_id
+                AND COALESCE(c2.parroquia_id, 0) = COALESCE(c.parroquia_id, 0)
+                AND NULLIF(BTRIM(c2.horario), '') IS NOT NULL
+              ORDER BY c2.id
+              LIMIT 1
+            )
+          ) AS horario,
           c.parroquia_id,
           p.nombre AS parroquia,
           m.nombre AS municipio,
@@ -1150,7 +1206,15 @@ export const getDirectoryById = async (request, reply) => {
               ORDER BY d.id
             )
             FROM defensoras d
-            WHERE d.centro_id = c.id AND d.eliminado = false
+            JOIN centros c2 ON c2.id = d.centro_id
+            WHERE c2.tipo_registro = 'DIRECTORIO'
+              AND c2.eliminado = false
+              AND LOWER(BTRIM(COALESCE(NULLIF(BTRIM(c2.organismo), ''), c2.nombre))) =
+                  LOWER(BTRIM(COALESCE(NULLIF(BTRIM(c.organismo), ''), c.nombre)))
+              AND c2.estado_id = c.estado_id
+              AND c2.municipio_id = c.municipio_id
+              AND COALESCE(c2.parroquia_id, 0) = COALESCE(c.parroquia_id, 0)
+              AND d.eliminado = false
           ) AS defensoras,
           (
             SELECT json_agg(servicio ORDER BY created_at)

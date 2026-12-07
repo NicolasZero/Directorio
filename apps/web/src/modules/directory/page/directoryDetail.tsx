@@ -12,34 +12,12 @@ import {
   User,
   Building2,
   FileText,
-  AlertCircle,
-  ArrowLeft
+  AlertCircle
 } from 'lucide-react'
-import { type DirectoryDetailData } from '../schemes/directory'
+import { type DirectoryDefensora, type DirectoryDetailData } from '../schemes/directory'
 import { FacebookLogoIcon, InstagramLogoIcon, LinkedinLogoIcon, TiktokLogoIcon, TwitterLogoIcon, WhatsappLogoIcon, YoutubeLogoIcon } from '@phosphor-icons/react'
 import LocationMap from '../components/locationMap'
 import '../components/locationPicker.css'
-
-interface DefensoraContacto {
-  id: number
-  correo: string | null
-  telefono: string | null
-}
-
-const isOfficeOpenNow = () => {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'America/Caracas',
-    weekday: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).formatToParts(new Date())
-  const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]))
-  const minuteOfDay = Number(values.hour) * 60 + Number(values.minute)
-  const isWeekday = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].includes(values.weekday)
-
-  return isWeekday && minuteOfDay >= 8 * 60 + 30 && minuteOfDay < 15 * 60 + 30
-}
 
 const getTelephoneHref = (telephone: string | null) => {
   if (!telephone) return null
@@ -68,12 +46,6 @@ function DirectoryDetail() {
   const [loading, setLoading] = useState<boolean>(true)
   const [error, setError] = useState<string | null>(null)
   const [selectedDefensoraId, setSelectedDefensoraId] = useState<number | null>(null)
-  const [officeOpen, setOfficeOpen] = useState(isOfficeOpenNow)
-
-  useEffect(() => {
-    const timer = window.setInterval(() => setOfficeOpen(isOfficeOpenNow()), 60_000)
-    return () => window.clearInterval(timer)
-  }, [])
 
   useEffect(() => {
     if (!id) {
@@ -100,11 +72,10 @@ function DirectoryDetail() {
         setSelectedDefensoraId(
           Number.isInteger(requestedDefensoraId) &&
             Array.isArray(contacts) &&
-            contacts.some((defensora: DefensoraContacto) => defensora.id === requestedDefensoraId)
+            contacts.some((defensora: DirectoryDefensora) => defensora.id === requestedDefensoraId)
             ? requestedDefensoraId
             : null,
         )
-        console.log(data?.data)
       } catch (fetchError) {
         console.error(fetchError)
         setError('No se pudo cargar el directorio. Intenta nuevamente más tarde.')
@@ -148,33 +119,32 @@ function DirectoryDetail() {
     )
   }
 
-  const conDefensoras = directorio as unknown as DirectoryDetailData & {
-    defensoras?: DefensoraContacto[]
-    foto?: string | null
-    foto2?: string | null
-    parroquia?: string | null
-  }
-  const defensoras = conDefensoras.defensoras ?? []
+  const defensoras = directorio.defensoras ?? []
   const selectedDefensora = defensoras.find((defensora) => defensora.id === selectedDefensoraId) ?? null
   const telephoneHref = getTelephoneHref(selectedDefensora?.telefono ?? null)
-  const fotos = [conDefensoras.foto, conDefensoras.foto2].filter(
+  const fotos = [directorio.foto, directorio.foto2].filter(
     (foto): foto is string => typeof foto === 'string' && foto.trim() !== '',
   )
 
   return (
     <>
-      <BackArrowButton to={returnToDirectory} ariaLabel="Volver al directorio" className="m-2 sm:m-4" />
-      <Button
-        variant="ghost"
-        size="sm"
-        className="m-4 text-violet-600 hover:text-violet-700 hover:bg-violet-200"
-        asChild
-      >
-        <Link to="/directorio">
-          <ArrowLeft className="w-4 h-4 mr-2" />
-          Volver al Directorio
-        </Link>
-      </Button>
+      <nav aria-label="Navegación del directorio" className="flex items-center gap-2 p-2 sm:gap-3 sm:p-4">
+        <BackArrowButton
+          to={returnToDirectory}
+          ariaLabel="Volver a la página anterior del directorio"
+          className="m-0 h-12 w-32 sm:h-14 sm:w-36"
+        />
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-9 w-32 rounded-md border border-violet-300 bg-gradient-to-r from-[#5d0ec0] to-[#a684ff] px-1.5 text-[11px] text-white shadow-[0_3px_5px_rgba(89,0,31,0.28)] transition-[filter,transform,box-shadow] duration-300 hover:-translate-y-0.5 hover:scale-[1.02] hover:bg-[#a684ff] hover:text-white hover:shadow-[0_7px_10px_rgba(89,0,31,0.42)] active:translate-y-0 active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-[#d92f5d] focus-visible:ring-offset-2 sm:h-9 sm:w-36 sm:px-2 sm:text-xs"
+          asChild
+        >
+          <Link to="/directorio" aria-label="Volver directamente al Directorio">
+            Volver al Directorio
+          </Link>
+        </Button>
+      </nav>
 
       {/* Encabezado: info + imágenes (izquierda) y mapa (derecha) */}
       <section className="px-4 sm:px-8 pb-8 flex flex-col lg:flex-row items-start gap-8">
@@ -253,12 +223,6 @@ function DirectoryDetail() {
                 <h2 className="text-lg font-semibold">
                   Datos de la Defensora {defensoras.findIndex((defensora) => defensora.id === selectedDefensora.id) + 1}
                 </h2>
-                <Badge className={officeOpen
-                  ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-100'
-                  : 'bg-muted text-muted-foreground'}
-                >
-                  {officeOpen ? 'Abierto' : 'Cerrado'}
-                </Badge>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="flex min-w-0 items-center gap-3 rounded-xl border bg-background/80 p-3">
@@ -319,10 +283,11 @@ function DirectoryDetail() {
                       className="detail-anim-up h-auto min-h-[4rem] w-full justify-start rounded-2xl p-4 text-left"
                       style={{ animationDelay: `${Math.min(index, 6) * 70}ms` }}
                       aria-pressed={false}
+                      aria-label={`Seleccionar Defensora ${index + 1}`}
                       onClick={() => setSelectedDefensoraId(defensora.id)}
                     >
                       <User className="mr-3 h-5 w-5 shrink-0 text-rose-600" aria-hidden="true" />
-                      Defensora {index + 1}
+                      <span>Defensora {index + 1}</span>
                     </Button>
                   ))}
                   {selectedDefensoraId && defensoras.length === 1 && (
@@ -358,10 +323,8 @@ function DirectoryDetail() {
                 <Clock className="w-5 h-5 text-rose-500 mt-0.5" />
                 <div>
                   <p className="font-medium text-sm">Horario</p>
-                  <p className="text-sm text-muted-foreground">Lunes a viernes: 8:30 a. m. - 3:30 p. m.</p>
-                  <p className="text-xs text-muted-foreground">Horario referencial; no contempla feriados.</p>
-                  <p className={`mt-1 text-sm font-semibold ${officeOpen ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'}`}>
-                    {officeOpen ? 'Abierto ahora' : 'Cerrado ahora'}
+                  <p className="text-sm text-muted-foreground">
+                    {directorio.horario?.trim() || 'No Estipulado'}
                   </p>
                 </div>
               </div>
