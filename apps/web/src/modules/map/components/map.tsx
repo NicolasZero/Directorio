@@ -869,7 +869,7 @@ export default function Mapa({
                             />
                             {center.cantidad > 1 && (
                                 <>
-                                    <circle className="map-center-count-badge" cx="12" cy="-12" r="4" />
+                                    <circle className="map-center-count-badge" cx="12" cy="-12" r="6" />
                                     <text className="map-center-count" x="12" y="-10.5">{center.cantidad}</text>
                                 </>
                             )}

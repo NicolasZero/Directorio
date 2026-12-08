@@ -205,12 +205,12 @@
     fill: #251b36;
     stroke: #fff;
     stroke-width: 1;
-    vector-effect: non-scaling-stroke;
+    /* vector-effect: non-scaling-stroke; */
 }
 
 .map-center-count {
     fill: #fff;
-    font-size: 6px;
+    font-size: 10px;
     font-weight: 800;
     text-anchor: middle;
     dominant-baseline: middle;
