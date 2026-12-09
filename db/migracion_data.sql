@@ -40,7 +40,8 @@ $$;
 
 INSERT INTO auth.roles (nombre, descripcion) VALUES
 ('Administrador', 'Administrador del sistema'),
-('Usuario', 'Usuario del sistema');
+('Noticia', 'Gestiona noticias y archivos'),
+('Directorio', 'Gestiona centros del directorio');
 
 INSERT INTO auth.status (id, nombre, descripcion) VALUES
 (1, 'Activo', 'Usuario activo'),
