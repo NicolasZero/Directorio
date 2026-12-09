@@ -30,6 +30,8 @@ type NewsStatusFilter = 'Todas' | NewsEntry['status']
 
 export default function NewsAdminList() {
   const { user } = useAuth()
+  const isNewsManager = user?.role === 'Noticia'
+  const isAdministrator = user?.role === 'Administrador'
   const [news, setNews] = useState<NewsEntry[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -80,30 +82,32 @@ export default function NewsAdminList() {
   const currentPage = Math.min(page, pageCount)
   const currentItems = filteredNews.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
 
-  const handlePublish = async (item: NewsEntry) => {
+  const handlePublication = async (item: NewsEntry, publicado: boolean) => {
     setPublishingId(item.id)
     setError(null)
     setMessage('')
 
     try {
-      const response = await fetch(`/api/news/${item.id}/publish`, { method: 'PATCH' })
+      const response = await fetch(`/api/news/${item.id}/${publicado ? 'publish' : 'unpublish'}`, { method: 'PATCH' })
       const result = await response.json()
 
       if (!response.ok) {
-        throw new Error(result?.error || 'No se pudo publicar la noticia.')
+        throw new Error(result?.error || `No se pudo ${publicado ? 'publicar' : 'despublicar'} la noticia.`)
       }
 
       setNews((current) =>
         current.map((newsItem) =>
-          newsItem.id === item.id ? { ...newsItem, status: 'Publicado' } : newsItem
+          newsItem.id === item.id
+            ? { ...newsItem, status: publicado ? 'Publicado' : 'Borrador' }
+            : newsItem
         )
       )
-      setMessage('Noticia publicada correctamente.')
+      setMessage(result?.message || `Noticia ${publicado ? 'publicada' : 'despublicada'} correctamente.`)
     } catch (publishError) {
       console.error(publishError)
       setError(publishError instanceof Error
         ? publishError.message
-        : 'No se pudo publicar la noticia. Intenta de nuevo más tarde.')
+        : `No se pudo ${publicado ? 'publicar' : 'despublicar'} la noticia. Intenta de nuevo más tarde.`)
     } finally {
       setPublishingId(null)
     }
@@ -143,7 +147,11 @@ export default function NewsAdminList() {
             Noticias
           </Badge>
           <h1 className="mb-3 text-3xl font-bold md:text-4xl">Gestión de noticias</h1>
-          <p className="text-lg text-muted-foreground">Administra borradores y noticias publicadas desde un solo lugar.</p>
+          <p className="text-lg text-muted-foreground">
+            {isAdministrator
+              ? 'Consulta noticias y despublica las que sea necesario.'
+              : 'Administra borradores y noticias publicadas desde un solo lugar.'}
+          </p>
         </div>
       </section>
 
@@ -169,9 +177,11 @@ export default function NewsAdminList() {
               </CardContent>
             </Card>
           </div>
-          <Button asChild size="lg" className="bg-violet-600 text-base font-bold hover:bg-violet-700!">
-            <Link to="/admin/noticias/nuevo"><Plus className="mr-2 h-4 w-4" />Agregar noticia</Link>
-          </Button>
+          {isNewsManager && (
+            <Button asChild size="lg" className="bg-violet-600 text-base font-bold hover:bg-violet-700!">
+              <Link to="/admin/noticias/nuevo"><Plus className="mr-2 h-4 w-4" />Agregar noticia</Link>
+            </Button>
+          )}
         </div>
 
         <Card className="mb-4">
@@ -222,7 +232,7 @@ export default function NewsAdminList() {
         </Card>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
           <p>{filteredNews.length} resultado{filteredNews.length !== 1 ? 's' : ''}</p>
-          <p>Selecciona “Publicar” para hacer visible un borrador.</p>
+          <p>{isAdministrator ? 'Puedes despublicar una noticia publicada.' : 'Gestiona la publicación desde las opciones de cada noticia.'}</p>
         </div>
 
         {message && (
@@ -292,15 +302,25 @@ export default function NewsAdminList() {
                       <TableCell>{formatNewsDate(item.published_at)}</TableCell>
                       <TableCell>
                         <div className="flex items-center justify-end gap-2">
-                          {item.status === 'Borrador' && user?.role === 'Administrador' && (
+                          {item.status === 'Borrador' && isNewsManager && (
                             <Button
                               size="sm"
                               className="bg-emerald-600 hover:bg-emerald-700"
                               disabled={publishingId !== null}
-                              onClick={() => void handlePublish(item)}
+                              onClick={() => void handlePublication(item, true)}
                             >
                               <Send className="mr-2 h-4 w-4" />
                               {publishingId === item.id ? 'Publicando...' : 'Publicar'}
+                            </Button>
+                          )}
+                          {item.status === 'Publicado' && (isAdministrator || isNewsManager) && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              disabled={publishingId !== null}
+                              onClick={() => void handlePublication(item, false)}
+                            >
+                              {publishingId === item.id ? 'Actualizando...' : 'Despublicar'}
                             </Button>
                           )}
                           <DropdownMenu>
@@ -316,16 +336,16 @@ export default function NewsAdminList() {
                                   {item.status === 'Publicado' ? 'Ver' : 'Vista previa'}
                                 </Link>
                               </DropdownMenuItem>
-                              <DropdownMenuItem asChild>
+                              {isNewsManager && <DropdownMenuItem asChild>
                                 <Link to={`/admin/noticias/editar/${item.id}`}><Pencil className="mr-2 h-4 w-4" />Editar</Link>
-                              </DropdownMenuItem>
-                              <DropdownMenuItem
+                              </DropdownMenuItem>}
+                              {isNewsManager && <DropdownMenuItem
                                 className="gap-0"
                                 disabled={deletingId === item.id}
                                 onClick={() => setNewsToDelete(item)}
                               >
                                 <Trash2 className="mr-2 h-4 w-4" />Eliminar
-                              </DropdownMenuItem>
+                              </DropdownMenuItem>}
                             </DropdownMenuContent>
                           </DropdownMenu>
                         </div>

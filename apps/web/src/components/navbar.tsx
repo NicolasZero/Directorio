@@ -31,16 +31,21 @@ const Navbar = () => {
     const adminLinks = [
         { name: "Panel principal", path: "/admin/inicio", adminOnly: false },
         { name: "Directorio", path: "/admin/directorio", adminOnly: false },
-        { name: "Usuarios", path: "/admin/usuarios", adminOnly: false },
+        { name: "Gestión de Accesos", path: "/admin/usuarios", adminOnly: true },
         { name: "Aprendizaje", path: "/admin/clases", adminOnly: false },
         { name: "Noticias", path: "/admin/noticias", adminOnly: false },
         { name: "Archivos", path: "/admin/archivos", adminOnly: false },
         { name: "Descripción", path: "/admin/about", adminOnly: false },
         { name: "Denuncias", path: "/admin/denuncias", adminOnly: true },
     ];
-    const visibleAdminLinks = adminLinks.filter((link) => !link.adminOnly || user?.role === 'Administrador')
+    const visibleAdminLinks = adminLinks.filter((link) => {
+        if (user?.role === 'Administrador') return true
+        if (user?.role === 'Noticia') return ['/admin/noticias', '/admin/archivos'].includes(link.path)
+        if (user?.role === 'Directorio') return link.path === '/admin/directorio'
+        return false
+    })
 
-    const isAdmin = status === 'authenticated' ? true : false;
+    const canAccessAdmin = status === 'authenticated' && visibleAdminLinks.length > 0
 
     return (
         <nav className="bg-linear-to-r from-violet-800 dark:from-violet-950 dark:to-violet-600 to-violet-400 text-white px-4 py-2 relative z-50">
@@ -70,7 +75,7 @@ const Navbar = () => {
                             </NavLink>
                         </li>
                     ))}
-                    {isAdmin && (
+                    {canAccessAdmin && (
 
                         <li>
                             <DropdownMenu>
@@ -93,13 +98,13 @@ const Navbar = () => {
 
                 {/* Right section: theme toggle + admin actions */}
                 <div className="ml-auto flex items-center gap-2">
-                    {isAdmin && (
+                    {canAccessAdmin && (
                         <p className="text-white text-sm hidden md:block">
                             Hola, {user?.nombre}
                         </p>
                     )}
                     <ModeToggle />
-                    {isAdmin && (
+                    {canAccessAdmin && (
                         <Button
                             onClick={handleLogout}
                             variant="outline"
@@ -129,7 +134,7 @@ const Navbar = () => {
                                 </NavLink>
                             </li>
                         ))}
-                        {isAdmin && (
+                        {canAccessAdmin && (
                             <li className="px-3">
                                 <DropdownMenu>
                                     <DropdownMenuTrigger asChild className="px-4 py-2 transition-colors duration-200 hover:bg-black/20 rounded-md">

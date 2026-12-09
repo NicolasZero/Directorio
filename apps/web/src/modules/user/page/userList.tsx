@@ -4,6 +4,7 @@ import { Badge } from '@/components/ui/badge'
 import { Dialog } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Plus, Search } from 'lucide-react'
 import { type UserEntry, type UserForm } from '@/modules/user/schemes/userSchemes'
 import AddUserModal from '@/modules/user/components/addUserModal'
@@ -16,12 +17,14 @@ const initialFormState: UserForm = {
   id: '',
   cedula: '',
   nombre: '',
+  apellido: '',
   email: '',
   username: '',
+  telefono: '',
   password: '',
   password_confirmation: '',
   rol: '',
-  status: '',
+  status: '1',
 }
 
 export default function UserList() {
@@ -38,6 +41,7 @@ export default function UserList() {
   const [userToDelete, setUserToDelete] = useState<UserEntry | null>(null)
   const [deletingUserId, setDeletingUserId] = useState<string | null>(null)
   const [search, setSearch] = useState<string>('')
+  const [roleFilter, setRoleFilter] = useState<string>('Todas')
   const [page, setPage] = useState<number>(1)
 
   const loadUsers = async () => {
@@ -68,15 +72,11 @@ export default function UserList() {
 
   const filteredUsers = useMemo(() => {
     const query = search.trim().toLowerCase()
-    if (!query) return users
-
     return users.filter((user) =>
-      [user.nombre, user.username, user.email, user.rol, String(user.cedula)]
-        .join(' ')
-        .toLowerCase()
-        .includes(query)
+      (roleFilter === 'Todas' || user.rol === roleFilter) &&
+      (!query || [user.nombre, user.username].join(' ').toLowerCase().includes(query))
     )
-  }, [users, search])
+  }, [users, search, roleFilter])
 
   const pageCount = Math.max(1, Math.ceil(filteredUsers.length / PAGE_SIZE))
   const currentPage = page > pageCount ? pageCount : page
@@ -99,12 +99,14 @@ export default function UserList() {
       id: user.id,
       cedula: String(user.cedula),
       nombre: user.nombre,
+      apellido: user.apellido,
       email: user.email,
       username: user.username,
+      telefono: user.telefono,
       password: '',
       password_confirmation: '',
-      rol: user.rol,
-      status: user.status,
+      rol: user.rol_id,
+      status: String(user.status_id),
     })
     setIsEditing(true)
     setFormError(null)
@@ -144,9 +146,12 @@ export default function UserList() {
     const payload: Record<string, unknown> = {
       cedula: Number(userForm.cedula),
       nombre: userForm.nombre.trim(),
+      apellido: userForm.apellido.trim(),
       email: userForm.email.trim(),
       username: userForm.username.trim(),
+      telefono: userForm.telefono.trim(),
       rol: userForm.rol.trim(),
+      status_id: Number(userForm.status),
     }
 
     if (userForm.password.trim()) {
@@ -187,7 +192,7 @@ export default function UserList() {
       resetForm()
     } catch (submitError) {
       console.error(submitError)
-      setFormError('No se pudo guardar el usuario. Intenta de nuevo.')
+      setFormError(submitError instanceof Error ? submitError.message : 'No se pudo guardar el usuario. Intenta de nuevo.')
     } finally {
       setSubmitting(false)
     }
@@ -227,10 +232,10 @@ export default function UserList() {
       <section className="bg-linear-to-br from-violet-100 dark:from-violet-950/80 via-white dark:via-black to-violet-100/50 dark:to-violet-950/30 py-6 px-4 mb-6">
         <div className="container mx-auto max-w-4xl text-center">
           <Badge variant="outline" className="mb-4 bg-violet-100 dark:bg-violet-900 dark:text-violet-50 text-violet-700">
-            Usuarios
+            Gestión de Accesos
           </Badge>
           <h1 className="text-3xl md:text-4xl font-bold mb-3 text-foreground">
-            Gestión de usuarios
+            Administración de cuentas y roles de acceso.
           </h1>
           <p className="text-lg text-muted-foreground">
             Administra cuentas de usuario y roles de acceso.
@@ -263,16 +268,34 @@ export default function UserList() {
                   setSearch(event.target.value)
                   setPage(1)
                 }}
-                placeholder="Buscar"
+                placeholder="Buscar por nombre o usuario"
                 className="pl-9"
-                title="Buscar por nombre, usuario, correo o rol"
+                title="Buscar por nombre o usuario"
               />
             </label>
+              <Select
+                value={roleFilter}
+                onValueChange={(value) => {
+                  setRoleFilter(value)
+                  setPage(1)
+                }}
+              >
+                <SelectTrigger aria-label="Filtrar usuarios por rol" className="w-full sm:w-44">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Todas">Todos los roles</SelectItem>
+                  <SelectItem value="Administrador">Administrador</SelectItem>
+                  <SelectItem value="Noticia">Noticia</SelectItem>
+                  <SelectItem value="Directorio">Directorio</SelectItem>
+                </SelectContent>
+              </Select>
             <Button
               variant="outline"
               size="sm"
               onClick={() => {
                 setSearch('')
+                setRoleFilter('Todas')
                 setPage(1)
               }}
             >

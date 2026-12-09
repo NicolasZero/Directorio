@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import ImageCropDialog from '../components/ImageCropDialog'
 import { deleteImage, replaceImage, uploadImage, validateImageFile } from '../utils/uploadImage'
+import { useAuth } from '@/context/authContext'
 
 type ImageItem = {
   url: string
@@ -26,6 +27,8 @@ async function requestImages(): Promise<ImageItem[]> {
 }
 
 export default function FileManager() {
+  const { user } = useAuth()
+  const canEditFiles = user?.role === 'Noticia'
   const [images, setImages] = useState<ImageItem[]>([])
   const [loading, setLoading] = useState(true)
   const [uploading, setUploading] = useState(false)
@@ -147,29 +150,33 @@ export default function FileManager() {
             <RefreshCw className="mr-2 h-4 w-4" />
             Actualizar
           </Button>
-          <label className="inline-flex h-10 cursor-pointer items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90">
-            <ImagePlus className="mr-2 h-4 w-4" />
-            {uploading ? 'Subiendo...' : 'Subir imagen'}
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp,image/gif"
-              className="sr-only"
-              disabled={uploading || busyFilename !== null}
-              onChange={(event) => {
-                void handleUpload(event.currentTarget.files?.[0])
-                event.currentTarget.value = ''
-              }}
-            />
-          </label>
+          {canEditFiles && (
+            <label className="inline-flex h-10 cursor-pointer items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90">
+              <ImagePlus className="mr-2 h-4 w-4" />
+              {uploading ? 'Subiendo...' : 'Subir imagen'}
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                className="sr-only"
+                disabled={uploading || busyFilename !== null}
+                onChange={(event) => {
+                  void handleUpload(event.currentTarget.files?.[0])
+                  event.currentTarget.value = ''
+                }}
+              />
+            </label>
+          )}
         </div>
       </header>
 
       <p className="mb-4 text-sm text-muted-foreground">
         {images.length} imagen{images.length === 1 ? '' : 'es'} · JPG, PNG, WEBP o GIF, hasta 5 MB
       </p>
-      <p className="mb-4 text-xs text-muted-foreground">
-        Al reemplazar una imagen se conservarán su nombre y URL, independientemente del formato del archivo nuevo.
-      </p>
+      {canEditFiles && (
+        <p className="mb-4 text-xs text-muted-foreground">
+          Al reemplazar una imagen se conservarán su nombre y URL, independientemente del formato del archivo nuevo.
+        </p>
+      )}
 
       {error && <p className="mb-4 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive" role="alert">{error}</p>}
       {loading ? (
@@ -187,20 +194,22 @@ export default function FileManager() {
                 </p> */}
                 <p className="text-xs text-muted-foreground">{new Date(image.updatedAt).toLocaleDateString('es')}</p>
                 <div className="flex gap-2 pt-2">
-                  <label className="inline-flex h-9 flex-1 cursor-pointer items-center justify-center gap-1 rounded-md border px-2 text-xs font-medium hover:bg-accent">
-                    <Replace className="h-4 w-4" />
-                    Reemplazar
-                    <input
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp,image/gif"
-                      className="sr-only"
-                      disabled={uploading || busyFilename !== null}
-                      onChange={(event) => {
-                        void handleReplace(image.url.split('/').pop() || '', event.currentTarget.files?.[0])
-                        event.currentTarget.value = ''
-                      }}
-                    />
-                  </label>
+                  {canEditFiles && (
+                    <label className="inline-flex h-9 flex-1 cursor-pointer items-center justify-center gap-1 rounded-md border px-2 text-xs font-medium hover:bg-accent">
+                      <Replace className="h-4 w-4" />
+                      Reemplazar
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp,image/gif"
+                        className="sr-only"
+                        disabled={uploading || busyFilename !== null}
+                        onChange={(event) => {
+                          void handleReplace(image.url.split('/').pop() || '', event.currentTarget.files?.[0])
+                          event.currentTarget.value = ''
+                        }}
+                      />
+                    </label>
+                  )}
                   <Button
                     type="button"
                     variant="outline"

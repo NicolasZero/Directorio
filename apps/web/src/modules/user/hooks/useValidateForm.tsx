@@ -11,6 +11,14 @@ export const validateForm = (userForm: UserForm, isEditing: boolean) => {
         return 'Ingresa el nombre del usuario.'
     }
 
+    if (!userForm.apellido.trim()) {
+        return 'Ingresa el apellido del usuario.'
+    }
+
+    if (!userForm.telefono.trim()) {
+        return 'Ingresa el teléfono del usuario.'
+    }
+
     if (!userForm.email.trim()) {
         return 'Ingresa el correo electrónico.'
     }
@@ -27,9 +35,9 @@ export const validateForm = (userForm: UserForm, isEditing: boolean) => {
         return 'Ingresa una contraseña para el nuevo usuario.'
     }
 
-    if (isEditing && userForm.password.trim()) {
+    if (userForm.password.trim()) {
         if (!userForm.password_confirmation.trim()) {
-            return 'Ingresa la confirmación de la nueva contraseña.'
+            return 'Confirma la contraseña.'
         }
 
         if (userForm.password.trim() !== userForm.password_confirmation.trim()) {

@@ -3,7 +3,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Dialog } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
-import { Plus, Eye, Pencil, Trash2, MoreHorizontal, Filter, RotateCcw } from 'lucide-react'
+import { Plus, Eye, Pencil, Trash2, MoreHorizontal, Filter, RotateCcw, Send } from 'lucide-react'
 import {
   Table,
   TableBody,
@@ -28,6 +28,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { useAuth } from '@/context/authContext'
 
 const PAGE_SIZE = 10
 
@@ -39,6 +40,7 @@ interface AdminCenter {
   estado: string
   municipio: string
   parroquia: string | null
+  publicado: boolean
   defensoras: { id: number; correo: string | null; telefono: string | null }[]
 }
 
@@ -49,6 +51,9 @@ interface FilterOptions {
 }
 
 export default function EditDirectory() {
+  const { user } = useAuth()
+  const isDirectoryManager = user?.role === 'Directorio'
+  const isAdministrator = user?.role === 'Administrador'
   const [centers, setCenters] = useState<AdminCenter[]>([])
   const [loading, setLoading] = useState<boolean>(true)
   const [error, setError] = useState<string | null>(null)
@@ -56,6 +61,7 @@ export default function EditDirectory() {
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
   const [centerToDelete, setCenterToDelete] = useState<AdminCenter | null>(null)
   const [deletingCenterId, setDeletingCenterId] = useState<number | null>(null)
+  const [publishingCenterId, setPublishingCenterId] = useState<number | null>(null)
 
   // Filtros encadenados: estado -> municipio -> parroquia
   const [estadoFilter, setEstadoFilter] = useState<string>('')
@@ -154,6 +160,37 @@ export default function EditDirectory() {
   const closeDeleteDialog = () => {
     setShowDeleteDialog(false)
     setCenterToDelete(null)
+  }
+
+  const handlePublication = async (center: AdminCenter) => {
+    setPublishingCenterId(center.id)
+    setError(null)
+    setMessage('')
+
+    try {
+      const response = await fetch(`/api/directory/admin/centers/${center.id}/publication`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ publicado: !center.publicado }),
+      })
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data?.error || 'No se pudo actualizar el estado del centro.')
+      }
+
+      setCenters((current) => current.map((item) =>
+        item.id === center.id ? { ...item, publicado: data.publicado } : item
+      ))
+      setMessage(data.message || 'Estado del centro actualizado correctamente.')
+    } catch (publicationError) {
+      console.error(publicationError)
+      setError(publicationError instanceof Error
+        ? publicationError.message
+        : 'No se pudo actualizar el estado del centro.')
+    } finally {
+      setPublishingCenterId(null)
+    }
   }
 
   const handleDelete = async () => {
@@ -296,12 +333,14 @@ export default function EditDirectory() {
               <RotateCcw className="mr-2 h-4 w-4" />
               Limpiar
             </Button>
-            <Link to="/admin/directorio/nuevo" className="block">
-              <Button size="sm" className="font-bold bg-rose-600 hover:bg-rose-700">
-                Agregar centro
-                <Plus className="ml-1 h-4 w-4" />
-              </Button>
-            </Link>
+            {isDirectoryManager && (
+              <Link to="/admin/directorio/nuevo" className="block">
+                <Button size="sm" className="font-bold bg-rose-600 hover:bg-rose-700">
+                  Agregar centro
+                  <Plus className="ml-1 h-4 w-4" />
+                </Button>
+              </Link>
+            )}
           </div>
         </div>
 
@@ -368,6 +407,7 @@ export default function EditDirectory() {
                     <TableHead>Organismo</TableHead>
                     <TableHead>Ubicación</TableHead>
                     <TableHead>Defensoras</TableHead>
+                    <TableHead>Estatus</TableHead>
                     <TableHead>Opciones</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -395,6 +435,13 @@ export default function EditDirectory() {
                         </Badge>
                       </TableCell>
                       <TableCell>
+                        <Badge className={center.publicado
+                          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-100'
+                          : 'bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-100'}>
+                          {center.publicado ? 'Cargado' : 'No Cargado'}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
                             <Button variant="outline" size="sm" aria-label={`Opciones de ${center.organismo}`}>
@@ -402,16 +449,28 @@ export default function EditDirectory() {
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent className="animate-in fade-in-0 zoom-in-95 slide-in-from-top-1 duration-200">
-                            <DropdownMenuItem asChild>
+                            {center.publicado && <DropdownMenuItem asChild>
                               <Link className="w-full cursor-pointer" to={`/directorio/${center.id}`}>
                                 <Eye className="mr-2 h-4 w-4" />Ver
                               </Link>
-                            </DropdownMenuItem>
-                            <DropdownMenuItem asChild>
+                            </DropdownMenuItem>}
+                            {isDirectoryManager && <DropdownMenuItem asChild>
                               <Link className="w-full cursor-pointer" to={`/admin/directorio/editar/${center.id}`}>
                                 <Pencil className="mr-2 h-4 w-4" />Editar
                               </Link>
-                            </DropdownMenuItem>
+                            </DropdownMenuItem>}
+                            {(isDirectoryManager || (isAdministrator && center.publicado)) && (
+                              <DropdownMenuItem
+                                onClick={() => void handlePublication(center)}
+                                disabled={publishingCenterId === center.id}
+                                className="cursor-pointer"
+                              >
+                                <Send className="mr-2 h-4 w-4" />
+                                {publishingCenterId === center.id
+                                  ? 'Actualizando...'
+                                  : center.publicado ? 'Ocultar' : 'Publicar'}
+                              </DropdownMenuItem>
+                            )}
                             <DropdownMenuItem
                               onClick={() => openDeleteDialog(center)}
                               disabled={deletingCenterId === center.id}

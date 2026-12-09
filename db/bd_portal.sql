@@ -90,6 +90,7 @@ CREATE TABLE IF NOT EXISTS centros (
     longitud numeric(9, 6) CHECK (longitud BETWEEN -180 AND 180),
     calificacion numeric(2, 1) CHECK (calificacion BETWEEN 0 AND 5),
     horario varchar,
+    publicado boolean NOT NULL DEFAULT true,
     eliminado boolean NOT NULL DEFAULT false,
     eliminado_en timestamp,
     fuente varchar NOT NULL CHECK (fuente IN ('DIRECTORIO', 'CENTRO_ATENCION', 'ADMIN')),

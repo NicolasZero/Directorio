@@ -3,7 +3,7 @@ import { createContext, useContext, useEffect, useState } from 'react';
 type Status = 'checking' | 'authenticated' | 'no-authenticated';
 
 interface User {
-    id: number;
+    id: string;
     username: string;
     nombre: string;
     email: string;
