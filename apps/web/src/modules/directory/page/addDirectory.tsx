@@ -46,6 +46,7 @@ const NOMBRE_PREDETERMINADO = 'GERENCIA DE LA DEFENSORA NACIONAL DE LOS DERECHOS
 
 interface DefensoraForm {
     id?: number
+    centro_id?: number
     correo: string
     telefono: string
 }
@@ -282,8 +283,9 @@ export default function AddDirectory() {
                     })
                 }
 
-                setDefensoras((center.defensoras || []).map((d: { id: number; correo: string | null; telefono: string | null }) => ({
+                setDefensoras((center.defensoras || []).map((d: { id: number; centro_id: number; correo: string | null; telefono: string | null }) => ({
                     id: d.id,
+                    centro_id: d.centro_id,
                     correo: d.correo || '',
                     telefono: d.telefono || '',
                 })))
