@@ -320,7 +320,7 @@ export default function NewsAdminList() {
                               disabled={publishingId !== null}
                               onClick={() => void handlePublication(item, false)}
                             >
-                              {publishingId === item.id ? 'Actualizando...' : 'Despublicar'}
+                              {publishingId === item.id ? 'Actualizando...' : 'Ocultar'}
                             </Button>
                           )}
                           <DropdownMenu>

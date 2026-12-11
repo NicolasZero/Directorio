@@ -15,6 +15,7 @@ const UserList = React.lazy(() => import('@/modules/user/page/userList.tsx'))
 const FileManager = React.lazy(() => import('@/modules/files/pages/fileManager.tsx'))
 const AdminLayout = React.lazy(() => import('@/layout/adminLayout.tsx'))
 const EditAbout = React.lazy(() => import('@/modules/about/page/editAbout.tsx'))
+const NotFound = React.lazy(() => import('@/components/not-found.tsx'))
 
 export default function PrivateRouter() {
     const { status, user } = useAuth()
@@ -33,22 +34,23 @@ export default function PrivateRouter() {
     return (
         <Routes>
             <Route element={<AdminLayout />}>
-                <Route path='inicio' element={isAdministrator ? <HomeAdminPage /> : <Navigate to={homePath} replace />} />
-                <Route path="directorio" element={isAdministrator || isDirectoryManager ? <EditDirectory /> : <Navigate to={homePath} replace />} />
-                <Route path="directorio/nuevo" element={isDirectoryManager ? <DirectoryForm /> : <Navigate to={homePath} replace />} />
-                <Route path="directorio/editar/:id" element={isDirectoryManager ? <DirectoryForm /> : <Navigate to={homePath} replace />} />
-                <Route path='clases' element={isAdministrator ? <EditClass /> : <Navigate to={homePath} replace />} />
-                <Route path='clases/nuevo' element={isAdministrator ? <ClassForm /> : <Navigate to={homePath} replace />} />
-                <Route path='clases/editar/:id' element={isAdministrator ? <ClassForm /> : <Navigate to={homePath} replace />} />
-                <Route path='noticias' element={isAdministrator || isNewsManager ? <NewsAdminList /> : <Navigate to={homePath} replace />} />
-                <Route path='denuncias' element={isAdministrator ? <DenounceList /> : <Navigate to={homePath} replace />} />
-                <Route path='noticias/nuevo' element={isNewsManager ? <NewsForm /> : <Navigate to={homePath} replace />} />
-                <Route path='noticias/editar/:id' element={isNewsManager ? <NewsForm /> : <Navigate to={homePath} replace />} />
-                <Route path='archivos' element={isAdministrator || isNewsManager ? <FileManager /> : <Navigate to={homePath} replace />} />
-                <Route path='usuarios' element={isAdministrator ? <UserList /> : <Navigate to={homePath} replace />} />
-                <Route path='about' element={isAdministrator ? <EditAbout /> : <Navigate to={homePath} replace />} />
+                <Route index element={<Navigate to={homePath} replace />} />
+                <Route path='inicio' element={isAdministrator ? <HomeAdminPage /> : <NotFound accessDenied returnTo={homePath} />} />
+                <Route path="directorio" element={isAdministrator || isDirectoryManager ? <EditDirectory /> : <NotFound accessDenied returnTo={homePath} />} />
+                <Route path="directorio/nuevo" element={isDirectoryManager ? <DirectoryForm /> : <NotFound accessDenied returnTo={homePath} />} />
+                <Route path="directorio/editar/:id" element={isDirectoryManager ? <DirectoryForm /> : <NotFound accessDenied returnTo={homePath} />} />
+                <Route path='clases' element={isAdministrator ? <EditClass /> : <NotFound accessDenied returnTo={homePath} />} />
+                <Route path='clases/nuevo' element={isAdministrator ? <ClassForm /> : <NotFound accessDenied returnTo={homePath} />} />
+                <Route path='clases/editar/:id' element={isAdministrator ? <ClassForm /> : <NotFound accessDenied returnTo={homePath} />} />
+                <Route path='noticias' element={isAdministrator || isNewsManager ? <NewsAdminList /> : <NotFound accessDenied returnTo={homePath} />} />
+                <Route path='denuncias' element={isAdministrator ? <DenounceList /> : <NotFound accessDenied returnTo={homePath} />} />
+                <Route path='noticias/nuevo' element={isNewsManager ? <NewsForm /> : <NotFound accessDenied returnTo={homePath} />} />
+                <Route path='noticias/editar/:id' element={isNewsManager ? <NewsForm /> : <NotFound accessDenied returnTo={homePath} />} />
+                <Route path='archivos' element={isAdministrator || isNewsManager ? <FileManager /> : <NotFound accessDenied returnTo={homePath} />} />
+                <Route path='usuarios' element={isAdministrator ? <UserList /> : <NotFound accessDenied returnTo={homePath} />} />
+                <Route path='about' element={isAdministrator ? <EditAbout /> : <NotFound accessDenied returnTo={homePath} />} />
             </Route>
-            <Route path="*" element={<Navigate to={homePath} replace />} />
+            <Route path="*" element={<NotFound />} />
         </Routes>
     )
 }
