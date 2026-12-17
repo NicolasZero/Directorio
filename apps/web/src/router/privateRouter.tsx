@@ -4,6 +4,7 @@ import Loading from '@/components/loading.tsx'
 import { useAuth } from '@/context/authContext.tsx'
 
 const HomeAdminPage = React.lazy(() => import('@/modules/home/page/homeAdminPage.tsx'))
+const AdminAccessPage = React.lazy(() => import('@/modules/home/page/adminAccessPage.tsx'))
 const EditDirectory = React.lazy(() => import('@/modules/directory/page/directoryList'))
 const DirectoryForm = React.lazy(() => import('@/modules/directory/page/addDirectory.tsx'))
 const EditClass = React.lazy(() => import('@/modules/classes/page/classList'))
@@ -34,8 +35,15 @@ export default function PrivateRouter() {
     return (
         <Routes>
             <Route element={<AdminLayout />}>
-                <Route index element={<Navigate to={homePath} replace />} />
-                <Route path='inicio' element={isAdministrator ? <HomeAdminPage /> : <NotFound accessDenied returnTo={homePath} />} />
+                <Route index element={<Navigate to="/admin/inicio" replace />} />
+                <Route path='inicio' element={<HomeAdminPage />} />
+                <Route path='accesos' element={
+                    isDirectoryManager
+                        ? <Navigate to="/admin/directorio" replace />
+                        : isAdministrator || isNewsManager
+                            ? <AdminAccessPage />
+                            : <NotFound accessDenied returnTo={homePath} />
+                } />
                 <Route path="directorio" element={isAdministrator || isDirectoryManager ? <EditDirectory /> : <NotFound accessDenied returnTo={homePath} />} />
                 <Route path="directorio/nuevo" element={isDirectoryManager ? <DirectoryForm /> : <NotFound accessDenied returnTo={homePath} />} />
                 <Route path="directorio/editar/:id" element={isDirectoryManager ? <DirectoryForm /> : <NotFound accessDenied returnTo={homePath} />} />

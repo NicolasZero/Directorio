@@ -1,10 +1,9 @@
 import { useState } from "react";
 import { NavLink, useNavigate } from "react-router";
-import { Menu, X, LogOut, ChevronDownIcon } from "lucide-react";
+import { Menu, X, LogOut } from "lucide-react";
 import { ModeToggle } from "./mode-toggle";
 import { useAuth } from "@/context/authContext";
 import { Button } from "./ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 
 const Navbar = () => {
     const [isOpen, setIsOpen] = useState(false);
@@ -28,24 +27,9 @@ const Navbar = () => {
         { name: "Denuncia en linea", path: "/denuncia"}
     ];
 
-    const adminLinks = [
-        { name: "Panel principal", path: "/admin/inicio", adminOnly: false },
-        { name: "Directorio", path: "/admin/directorio", adminOnly: false },
-        { name: "Gestión de Accesos", path: "/admin/usuarios", adminOnly: true },
-        { name: "Aprendizaje", path: "/admin/clases", adminOnly: false },
-        { name: "Noticias", path: "/admin/noticias", adminOnly: false },
-        { name: "Archivos", path: "/admin/archivos", adminOnly: false },
-        { name: "Descripción", path: "/admin/about", adminOnly: false },
-        { name: "Denuncias", path: "/admin/denuncias", adminOnly: true },
-    ];
-    const visibleAdminLinks = adminLinks.filter((link) => {
-        if (user?.role === 'Administrador') return true
-        if (user?.role === 'Noticia') return ['/admin/noticias', '/admin/archivos'].includes(link.path)
-        if (user?.role === 'Directorio') return link.path === '/admin/directorio'
-        return false
-    })
-
-    const canAccessAdmin = status === 'authenticated' && visibleAdminLinks.length > 0
+    const canAccessAdmin = status === 'authenticated' &&
+        ['Administrador', 'Noticia', 'Directorio'].includes(user?.role ?? '')
+    const adminPath = user?.role === 'Directorio' ? '/admin/directorio' : '/admin/accesos'
 
     return (
         <nav className="bg-linear-to-r from-violet-800 dark:from-violet-950 dark:to-violet-600 to-violet-400 text-white px-4 py-2 relative z-50">
@@ -76,22 +60,15 @@ const Navbar = () => {
                         </li>
                     ))}
                     {canAccessAdmin && (
-
                         <li>
-                            <DropdownMenu>
-                                <DropdownMenuTrigger asChild className="px-4 py-2 transition-colors duration-200 hover:bg-black/20 rounded-md">
-                                    <button className="flex items-center gap-1 focus:outline-none">
-                                        Administrar <ChevronDownIcon className="w-4 h-4" />
-                                    </button>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent>
-                                    {visibleAdminLinks.map((link) => (
-                                        <DropdownMenuItem key={link.path} asChild>
-                                            <NavLink to={link.path}>{link.name}</NavLink>
-                                        </DropdownMenuItem>
-                                    ))}
-                                </DropdownMenuContent>
-                            </DropdownMenu>
+                            <NavLink
+                                className={({ isActive }) =>
+                                    `rounded-md px-4 py-2 block transition-colors duration-200 hover:bg-black/20 ${isActive ? "bg-black/20 font-medium" : ""}`
+                                }
+                                to={adminPath}
+                            >
+                                Administrar
+                            </NavLink>
                         </li>
                     )}
                 </ul>
@@ -136,20 +113,15 @@ const Navbar = () => {
                         ))}
                         {canAccessAdmin && (
                             <li className="px-3">
-                                <DropdownMenu>
-                                    <DropdownMenuTrigger asChild className="px-4 py-2 transition-colors duration-200 hover:bg-black/20 rounded-md">
-                                        <button className="flex items-center gap-1 focus:outline-none">
-                                            Administrar <ChevronDownIcon className="w-4 h-4" />
-                                        </button>
-                                    </DropdownMenuTrigger>
-                                    <DropdownMenuContent>
-                                        {visibleAdminLinks.map((link) => (
-                                            <DropdownMenuItem key={link.path} onClick={() => setIsOpen(false)}>
-                                                <NavLink to={link.path}>{link.name}</NavLink>
-                                            </DropdownMenuItem>
-                                        ))}
-                                    </DropdownMenuContent>
-                                </DropdownMenu>
+                                <NavLink
+                                    className={({ isActive }) =>
+                                        `px-6 py-4 block transition-colors duration-200 hover:bg-black/20 rounded-xl ${isActive ? "bg-black/20 font-medium" : ""}`
+                                    }
+                                    to={adminPath}
+                                    onClick={() => setIsOpen(false)}
+                                >
+                                    Administrar
+                                </NavLink>
                             </li>
                         )}
                     </ul>

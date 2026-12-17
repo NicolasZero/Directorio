@@ -24,7 +24,7 @@ function Login() {
       setLoading(false)
       setMessage('Inicio de sesión exitoso. Redirigiendo...')
       setTimeout(() => {
-        navigate('/admin/inicio', { replace: true });
+        navigate('/', { replace: true });
       }, 800)
     } catch {
       setLoading(false)

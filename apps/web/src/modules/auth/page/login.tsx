@@ -12,7 +12,7 @@ function Auth() {
 
   useEffect(() => {
     if (status === 'authenticated') {
-      navigate('/admin', { replace: true });
+      navigate('/', { replace: true });
     }
   }, [status, navigate]);
 
