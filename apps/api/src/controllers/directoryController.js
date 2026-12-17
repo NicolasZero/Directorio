@@ -50,7 +50,7 @@ export const getDirectories = async (request, reply) => {
     conditions.push(`c.nombre ILIKE $${values.length}`)
   }
 
-  conditions.push(`c.tipo_registro = 'DIRECTORIO'`, 'c.eliminado = false')
+  conditions.push(`c.tipo_registro = 'DIRECTORIO'`, 'c.eliminado = false', 'c.publicado = true')
   const parsedPage = parseInt(page, 10) || 1
   const parsedLimit = parseInt(limit, 10) || 9
   const offset = (parsedPage - 1) * parsedLimit
@@ -174,6 +174,7 @@ export const getCountDirectory = async (request, reply) => {
          JOIN estados e ON e.id = m.estado_id
          WHERE c.tipo_registro = 'DIRECTORIO'
            AND c.eliminado = false
+           AND c.publicado = true
            AND ($1::varchar IS NULL OR e.nombre = $1)
        ),
        defensoras_origen AS (
@@ -184,6 +185,8 @@ export const getCountDirectory = async (request, reply) => {
          WHERE c.tipo_registro = 'DIRECTORIO'
            AND c.fuente = 'DIRECTORIO'
            AND c.fuente_id IS NOT NULL
+           AND c.eliminado = false
+           AND c.publicado = true
            AND ($1::varchar IS NULL OR e.nombre = $1)
        ),
        sedes AS (
@@ -228,6 +231,7 @@ export const getDirectoryStateCounts = async (request, reply) => {
           ON c.municipio_id = m.id
           AND c.tipo_registro = 'DIRECTORIO'
           AND c.eliminado = false
+          AND c.publicado = true
         LEFT JOIN defensoras d ON d.centro_id = c.id
         WHERE e.id <> 0
         GROUP BY e.id, e.nombre
@@ -259,6 +263,7 @@ export const getDirectoryMunicipalities = async (request, reply) => {
        JOIN estados e ON e.id = m.estado_id
        WHERE c.tipo_registro = 'DIRECTORIO'
          AND c.eliminado = false
+         AND c.publicado = true
          AND e.nombre = $1
        ORDER BY m.nombre`,
       [estado]
@@ -304,6 +309,20 @@ export const getAdminCenters = async (request, reply) => {
   const offset = (parsedPage - 1) * parsedLimit
 
   const whereClause = `WHERE ${conditions.join(' AND ')}`
+  const centrosFiltradosCte = `centros_filtrados AS (
+    SELECT
+      c.id,
+      COALESCE(NULLIF(LOWER(BTRIM(c.organismo)), ''), LOWER(BTRIM(c.nombre))) AS organismo_key,
+      c.estado_id,
+      c.municipio_id,
+      COALESCE(c.parroquia_id, 0) AS parroquia_key,
+      c.publicado
+    FROM centros c
+    JOIN municipios m ON m.id = c.municipio_id
+    JOIN estados e ON e.id = m.estado_id
+    LEFT JOIN parroquias p ON p.id = c.parroquia_id
+    ${whereClause}
+  )`
 
   values.push(parsedLimit)
   const limitPlaceholder = `$${values.length}`
@@ -312,21 +331,34 @@ export const getAdminCenters = async (request, reply) => {
 
   try {
     const countResult = await query(
-      `SELECT COUNT(*)::integer AS total
+      `WITH ${centrosFiltradosCte}
+       SELECT COUNT(*)::integer AS total
        FROM (
-         SELECT c.id
-         FROM centros c
-         JOIN municipios m ON m.id = c.municipio_id
-         JOIN estados e ON e.id = m.estado_id
-         LEFT JOIN parroquias p ON p.id = c.parroquia_id
-         ${whereClause}
-         GROUP BY c.id
-       ) t`,
+         SELECT organismo_key, estado_id, municipio_id, parroquia_key
+         FROM centros_filtrados
+         GROUP BY organismo_key, estado_id, municipio_id, parroquia_key
+       ) grupos`,
       values.slice(0, values.length - 2)
     )
 
     const response = await query(
-      `SELECT
+      `WITH ${centrosFiltradosCte},
+       grupos AS (
+         SELECT
+           MIN(id) AS representante_id,
+           ARRAY_AGG(id ORDER BY id) AS centro_ids,
+           BOOL_OR(publicado) AS publicado
+         FROM centros_filtrados
+         GROUP BY organismo_key, estado_id, municipio_id, parroquia_key
+       ),
+       grupos_paginados AS (
+         SELECT grupo.representante_id, grupo.centro_ids, grupo.publicado
+         FROM grupos grupo
+         JOIN centros representante ON representante.id = grupo.representante_id
+         ORDER BY representante.nombre, representante.id
+         LIMIT ${limitPlaceholder} OFFSET ${offsetPlaceholder}
+       )
+       SELECT
           c.id,
           c.nombre,
           COALESCE(NULLIF(BTRIM(c.organismo), ''), c.nombre) AS organismo,
@@ -341,28 +373,26 @@ export const getAdminCenters = async (request, reply) => {
           e.nombre AS estado,
           c.latitud::double precision AS latitud,
           c.longitud::double precision AS longitud,
+          grupo.publicado,
           (
             SELECT json_agg(
-              jsonb_build_object('id', d.id, 'correo', d.correo, 'telefono', d.telefono)
-              ORDER BY d.id
+              jsonb_build_object(
+                'id', d.id,
+                'centro_id', d.centro_id,
+                'correo', d.correo,
+                'telefono', d.telefono
+              )
+              ORDER BY d.centro_id, d.id
             )
             FROM defensoras d
-            WHERE d.centro_id = c.id AND d.eliminado = false
+            WHERE d.centro_id = ANY(grupo.centro_ids) AND d.eliminado = false
           ) AS defensoras
-        FROM (
-          SELECT DISTINCT ON (COALESCE(NULLIF(BTRIM(c2.organismo), ''), c2.nombre), c2.estado_id, c2.municipio_id, c2.parroquia_id)
-            c2.id
-          FROM centros c2
-          WHERE c2.tipo_registro = 'DIRECTORIO' AND c2.eliminado = false
-          ORDER BY COALESCE(NULLIF(BTRIM(c2.organismo), ''), c2.nombre), c2.estado_id, c2.municipio_id, c2.parroquia_id, c2.id
-        ) representante
-        JOIN centros c ON c.id = representante.id
+        FROM grupos_paginados grupo
+        JOIN centros c ON c.id = grupo.representante_id
         JOIN municipios m ON m.id = c.municipio_id
         JOIN estados e ON e.id = m.estado_id
         LEFT JOIN parroquias p ON p.id = c.parroquia_id
-        ${whereClause}
-        ORDER BY c.nombre, c.id
-        LIMIT ${limitPlaceholder} OFFSET ${offsetPlaceholder}`,
+        ORDER BY c.nombre, c.id`,
       values
     )
 
@@ -503,14 +533,6 @@ export const getAdminCenterById = async (request, reply) => {
           c.latitud::double precision AS latitud,
           c.longitud::double precision AS longitud,
           (
-            SELECT json_agg(
-              jsonb_build_object('id', d.id, 'correo', d.correo, 'telefono', d.telefono)
-              ORDER BY d.id
-            )
-            FROM defensoras d
-            WHERE d.centro_id = c.id AND d.eliminado = false
-          ) AS defensoras,
-          (
             SELECT json_agg(servicio ORDER BY created_at)
             FROM servicios_centro sd
             WHERE sd.centro_id = c.id
@@ -543,7 +565,7 @@ export const getAdminCenterById = async (request, reply) => {
       return reply.code(404).send({ status: 'NOT_FOUND', error: 'Centro no encontrado' })
     }
 
-    // IDs de todos los registros DIRECTORIO del mismo organismo en la misma ubicación
+    // Consolidar los contactos de los registros del mismo organismo y ubicación.
     const center = centerResult.rows[0]
     const siblingResult = await query(
       `SELECT c2.id
@@ -551,16 +573,28 @@ export const getAdminCenterById = async (request, reply) => {
        JOIN centros c3 ON c3.id = $1
        WHERE c2.tipo_registro = 'DIRECTORIO'
          AND c2.eliminado = false
-         AND COALESCE(NULLIF(BTRIM(c2.organismo), ''), c2.nombre) = COALESCE(NULLIF(BTRIM(c3.organismo), ''), c3.nombre)
+         AND LOWER(BTRIM(COALESCE(NULLIF(BTRIM(c2.organismo), ''), c2.nombre))) =
+             LOWER(BTRIM(COALESCE(NULLIF(BTRIM(c3.organismo), ''), c3.nombre)))
+         AND c2.estado_id = c3.estado_id
          AND c2.municipio_id = c3.municipio_id
          AND COALESCE(c2.parroquia_id, 0) = COALESCE(c3.parroquia_id, 0)`,
       [id]
     )
+    const siblingIds = siblingResult.rows.map((row) => row.id)
+    const defensorasResult = await query(
+      `SELECT d.id, d.centro_id, d.correo, d.telefono
+       FROM defensoras d
+       WHERE d.centro_id = ANY($1::int[])
+         AND d.eliminado = false
+       ORDER BY d.centro_id, d.id`,
+      [siblingIds]
+    )
+    center.defensoras = defensorasResult.rows
 
     return reply.code(200).send({
       status: 'OK',
       data: center,
-      siblingIds: siblingResult.rows.map((r) => r.id),
+      siblingIds,
     })
   } catch (error) {
     console.error(error)
@@ -863,7 +897,8 @@ export const createAdminCenter = async (request, reply) => {
                horario = COALESCE(NULLIF($6, ''), horario),
                latitud = COALESCE($7, latitud),
                longitud = COALESCE($8, longitud),
-               parroquia_id = COALESCE($9, parroquia_id)
+               parroquia_id = COALESCE($9, parroquia_id),
+               publicado = false
            WHERE id = $10`,
           [centerName, descripcion, direccion, foto, foto2, horario,
             coordinates.latitude, coordinates.longitude, parroquiaId, targetId]
@@ -873,9 +908,9 @@ export const createAdminCenter = async (request, reply) => {
           `INSERT INTO centros (
              tipo_registro, fuente, fuente_id, nombre, descripcion, organismo,
              direccion, foto, foto2, estado_id, municipio_id, parroquia_id,
-             latitud, longitud, horario
+               latitud, longitud, horario, publicado
            )
-           VALUES ('DIRECTORIO', 'ADMIN', NULL, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+             VALUES ('DIRECTORIO', 'ADMIN', NULL, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, false)
            RETURNING id`,
           [
             centerName, descripcion, organism, direccion, foto, foto2,
@@ -1027,6 +1062,20 @@ export const updateAdminCenter = async (request, reply) => {
       }
 
       const parroquiaId = await ensureParroquia(client, locationIds.municipio_id, parroquia)
+      const siblingResult = await client.query(
+        `SELECT c2.id
+         FROM centros c2
+         JOIN centros c3 ON c3.id = $1
+         WHERE c2.tipo_registro = 'DIRECTORIO'
+           AND c2.eliminado = false
+           AND LOWER(BTRIM(COALESCE(NULLIF(BTRIM(c2.organismo), ''), c2.nombre))) =
+               LOWER(BTRIM(COALESCE(NULLIF(BTRIM(c3.organismo), ''), c3.nombre)))
+           AND c2.estado_id = c3.estado_id
+           AND c2.municipio_id = c3.municipio_id
+           AND COALESCE(c2.parroquia_id, 0) = COALESCE(c3.parroquia_id, 0)`,
+        [id]
+      )
+      const siblingIds = siblingResult.rows.map((row) => row.id)
 
       const updateResult = await client.query(
         `UPDATE centros
@@ -1042,14 +1091,14 @@ export const updateAdminCenter = async (request, reply) => {
              parroquia_id = $10,
              latitud = $11,
              longitud = $12
-         WHERE id = $13
+         WHERE id = ANY($13::int[])
            AND tipo_registro = 'DIRECTORIO'
            AND eliminado = false
          RETURNING id`,
         [
           centerName, descripcion, organism, direccion, foto, foto2, horario,
           locationIds.estado_id, locationIds.municipio_id, parroquiaId,
-          coordinates.latitude, coordinates.longitude, id,
+          coordinates.latitude, coordinates.longitude, siblingIds,
         ]
       )
 
@@ -1060,8 +1109,8 @@ export const updateAdminCenter = async (request, reply) => {
         await client.query(
           `UPDATE defensoras
            SET eliminado = true, eliminado_en = NOW()
-           WHERE id = ANY($1::int[]) AND centro_id = $2`,
-          [defensorasEliminadas, id]
+           WHERE id = ANY($1::int[]) AND centro_id = ANY($2::int[])`,
+          [defensorasEliminadas, siblingIds]
         )
       }
 
@@ -1094,12 +1143,12 @@ export const updateAdminCenter = async (request, reply) => {
         await client.query(
           `UPDATE defensoras
            SET correo = $1, telefono = $2
-           WHERE id = $3 AND centro_id = $4 AND eliminado = false`,
+           WHERE id = $3 AND centro_id = ANY($4::int[]) AND eliminado = false`,
           [
             normalizeText(defensora.correo) || null,
             normalizeText(defensora.telefono) || null,
             defensora.id,
-            id,
+            siblingIds,
           ]
         )
       }
@@ -1160,6 +1209,62 @@ export const deleteAdminCenter = async (request, reply) => {
   }
 }
 
+export const updateAdminCenterPublication = async (request, reply) => {
+  const { id } = request.params
+  const { publicado } = request.body || {}
+
+  if (typeof publicado !== 'boolean') {
+    return reply.code(400).send({
+      status: 'BAD_REQUEST',
+      error: 'El estado de publicación debe ser verdadero o falso.',
+    })
+  }
+
+  if (request.authRole === 'Administrador' && publicado) {
+    return reply.code(403).send({
+      status: 'failed',
+      error: 'El administrador puede despublicar centros, pero no publicarlos.',
+    })
+  }
+
+  try {
+    const result = await query(
+      `UPDATE centros target
+       SET publicado = $2
+       WHERE target.id IN (
+         SELECT sibling.id
+         FROM centros source
+         JOIN centros sibling
+           ON sibling.tipo_registro = 'DIRECTORIO'
+          AND sibling.eliminado = false
+          AND sibling.estado_id = source.estado_id
+          AND sibling.municipio_id = source.municipio_id
+          AND COALESCE(sibling.parroquia_id, 0) = COALESCE(source.parroquia_id, 0)
+          AND LOWER(BTRIM(COALESCE(NULLIF(BTRIM(sibling.organismo), ''), sibling.nombre))) =
+              LOWER(BTRIM(COALESCE(NULLIF(BTRIM(source.organismo), ''), source.nombre)))
+         WHERE source.id = $1
+           AND source.tipo_registro = 'DIRECTORIO'
+           AND source.eliminado = false
+       )
+       RETURNING id`,
+      [id, publicado]
+    )
+
+    if (result.rowCount === 0) {
+      return reply.code(404).send({ status: 'NOT_FOUND', error: 'Centro no encontrado.' })
+    }
+
+    return reply.code(200).send({
+      status: 'OK',
+      publicado,
+      message: publicado ? 'Centro publicado correctamente.' : 'Centro despublicado correctamente.',
+    })
+  } catch (error) {
+    console.error(error)
+    return reply.code(500).send({ status: 'failed', error: 'No se pudo actualizar el estado del centro.' })
+  }
+}
+
 // ============================================================
 // PUBLICO: detalle del centro (usa la vista vw_directorio_detalle
 // pero con join directo para respetar el soft-delete)
@@ -1184,6 +1289,7 @@ export const getDirectoryById = async (request, reply) => {
               FROM centros c2
               WHERE c2.tipo_registro = 'DIRECTORIO'
                 AND c2.eliminado = false
+                AND c2.publicado = true
                 AND LOWER(BTRIM(COALESCE(NULLIF(BTRIM(c2.organismo), ''), c2.nombre))) =
                     LOWER(BTRIM(COALESCE(NULLIF(BTRIM(c.organismo), ''), c.nombre)))
                 AND c2.estado_id = c.estado_id
@@ -1209,6 +1315,7 @@ export const getDirectoryById = async (request, reply) => {
             JOIN centros c2 ON c2.id = d.centro_id
             WHERE c2.tipo_registro = 'DIRECTORIO'
               AND c2.eliminado = false
+              AND c2.publicado = true
               AND LOWER(BTRIM(COALESCE(NULLIF(BTRIM(c2.organismo), ''), c2.nombre))) =
                   LOWER(BTRIM(COALESCE(NULLIF(BTRIM(c.organismo), ''), c.nombre)))
               AND c2.estado_id = c.estado_id
@@ -1242,6 +1349,7 @@ export const getDirectoryById = async (request, reply) => {
         LEFT JOIN parroquias p ON p.id = c.parroquia_id
         WHERE c.id = $1
           AND c.tipo_registro = 'DIRECTORIO'
+          AND c.publicado = true
           AND c.eliminado = false`,
       [id]
     )
@@ -1308,6 +1416,7 @@ export const getAllDirectories = async (request, reply) => {
         LEFT JOIN parroquias p ON p.id = c.parroquia_id
         WHERE c.tipo_registro = 'DIRECTORIO'
           AND c.eliminado = false
+          AND c.publicado = true
         ORDER BY c.nombre`
     )
     return reply.code(200).send({ status: 'OK', data: response.rows, count: response.rowCount })

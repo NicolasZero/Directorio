@@ -72,6 +72,7 @@ export const getMapCenters = async (_request, reply) => {
                 (photo_center.foto2, 2)
               ) AS photo(foto, image_order)
               WHERE photo_center.tipo_registro = 'DIRECTORIO'
+                AND photo_center.publicado = true
                 AND photo_center.municipio_id = m.id
                 AND photo_center.latitud = c.latitud
                 AND photo_center.longitud = c.longitud
@@ -109,6 +110,7 @@ export const getMapCenters = async (_request, reply) => {
         WHERE c.latitud IS NOT NULL
           AND c.longitud IS NOT NULL
           AND c.tipo_registro = 'DIRECTORIO'
+          AND c.publicado = true
           AND c.eliminado = false
         GROUP BY
           m.id,

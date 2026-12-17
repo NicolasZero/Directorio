@@ -200,6 +200,13 @@
   }
 }
 
+.admin-module-content-with-back-arrow > section:first-child::before,
+.admin-module-content-with-back-arrow > :first-child > section:first-child::before {
+  content: "";
+  display: block;
+  height: 5rem;
+}
+
 @keyframes directory-card-emerge {
   from {
     opacity: 0;

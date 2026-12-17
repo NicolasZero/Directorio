@@ -44,7 +44,7 @@ export default function UserTable({ openEditDialog, openDeleteDialog, deletingUs
                             </Badge>
                         </TableCell>
                         <TableCell>
-                            <DropdownMenu>
+                            {user.rol === 'Administrador' ? <span className="text-muted-foreground">—</span> : <DropdownMenu>
                                 <DropdownMenuTrigger asChild>
                                     <Button variant="outline" size="sm">
                                         <MoreHorizontal className="h-4 w-4" />
@@ -65,7 +65,7 @@ export default function UserTable({ openEditDialog, openDeleteDialog, deletingUs
                                         <Trash2 className="mr-2 h-4 w-4" />Eliminar
                                     </DropdownMenuItem>
                                 </DropdownMenuContent>
-                            </DropdownMenu>
+                            </DropdownMenu>}
                         </TableCell>
                     </TableRow>
                 ))}

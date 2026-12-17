@@ -121,7 +121,7 @@ export default function EditAbout() {
           <h1 className="text-3xl font-bold text-foreground md:text-4xl">Editar datos de la institución</h1>
           <p className="mt-2 text-sm">Actualiza la información institucional.</p>
         </div>
-        <BackArrowButton to="/admin/about" ariaLabel="Volver" />
+        <BackArrowButton to="/admin/accesos" ariaLabel="Volver a la selección de módulos" />
       </header>
 
       <fieldset className="p-4 sm:p-8 grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -347,7 +347,7 @@ export default function EditAbout() {
         <Button type="submit" className="rounded-3xl bg-violet-600 text-white hover:bg-violet-700" disabled={loading}>
           {loading ? 'Guardando...' : 'Guardar cambios'}
         </Button>
-        <BackArrowButton onClick={() => navigate('/admin/about')} ariaLabel="Volver sin guardar" />
+        <BackArrowButton onClick={() => navigate('/admin/accesos')} ariaLabel="Volver a la selección de módulos sin guardar" />
         {message && (
           <div className="rounded-3xl border border-emerald-200 bg-emerald-50 p-4 mt-3 text-sm text-emerald-700">{message}</div>
         )}

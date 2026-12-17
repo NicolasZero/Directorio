@@ -220,7 +220,7 @@ export const getNews = async (request, reply) => {
 
   try {
     const values = []
-    const conditions = request.newsRole === 'Administrador' ? '' : "WHERE status = 'Publicado'"
+    const conditions = request.newsRole ? '' : "WHERE status = 'Publicado'"
     let pagination = ''
 
     if (parsedLimit !== null) {
@@ -254,7 +254,7 @@ export const getNewsById = async (request, reply) => {
        FROM news
        WHERE id = $1
          AND ($2::boolean OR status = 'Publicado')`,
-      [id, request.newsRole === 'Administrador']
+      [id, Boolean(request.newsRole)]
     )
 
     if (result.rowCount === 0) {
@@ -313,11 +313,10 @@ export const updateNews = async (request, reply) => {
            category = $4,
            image = $5,
            carousel_images = $6::text[],
-           status = CASE WHEN $9 = 'Administrador' THEN COALESCE($8, status) ELSE status END,
+           status = COALESCE($8, status),
            published_at = $7::date,
            updated_at = NOW()
-       WHERE id = $10
-         AND (status = 'Publicado' OR $9 = 'Administrador')`,
+       WHERE id = $9`,
       [
         news.title,
         news.summary,
@@ -327,7 +326,6 @@ export const updateNews = async (request, reply) => {
         news.carouselImages,
         news.publishedAt,
         news.status,
-        request.newsRole,
         id,
       ]
     )
@@ -344,7 +342,7 @@ export const updateNews = async (request, reply) => {
 }
 
 export const publishNews = async (request, reply) => {
-  if (request.newsRole !== 'Administrador') {
+  if (request.authRole !== 'Noticia') {
     return reply.code(403).send({
       status: 'failed',
       error: 'No tienes permisos para publicar noticias.',
@@ -377,15 +375,48 @@ export const publishNews = async (request, reply) => {
   }
 }
 
+export const unpublishNews = async (request, reply) => {
+  if (!['Administrador', 'Noticia'].includes(request.newsRole)) {
+    return reply.code(403).send({
+      status: 'failed',
+      error: 'No tienes permisos para despublicar noticias.',
+    })
+  }
+
+  const { id } = request.params
+
+  try {
+    const result = await query(
+      `UPDATE news
+       SET status = 'Borrador',
+           updated_at = NOW()
+       WHERE id = $1 AND status = 'Publicado'
+       RETURNING id`,
+      [id]
+    )
+
+    if (result.rowCount === 0) {
+      return reply.code(404).send({
+        status: 'NOT_FOUND',
+        error: 'No se encontró una noticia publicada para despublicar.',
+      })
+    }
+
+    return reply.code(200).send({ status: 'OK', message: 'Noticia despublicada correctamente.' })
+  } catch (error) {
+    console.error(error)
+    return reply.code(500).send({ status: 'failed', error: 'No se pudo despublicar la noticia.' })
+  }
+}
+
 export const deleteNews = async (request, reply) => {
   const { id } = request.params
 
   try {
     const result = await query(
       `DELETE FROM news
-       WHERE id = $1
-         AND (status = 'Publicado' OR $2 = 'Administrador')`,
-      [id, request.newsRole]
+       WHERE id = $1`,
+      [id]
     )
 
     if (result.rowCount === 0) {

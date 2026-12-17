@@ -83,6 +83,14 @@ Las operaciones `POST`, `PUT` y `DELETE` sobre `/api/directory` requieren autent
 
 El formulario de centros permite conservar una URL externa o cargar una imagen JPG, PNG o WebP desde el equipo. Las imágenes locales se optimizan a WebP, se guardan en la API (máximo 15 MB de origen y 5 MB después de optimizar) y el campo URL se completa con `/api/directory/images/:filename`. La carga requiere autenticación; la lectura es pública para que el mapa y el directorio puedan mostrar las imágenes.
 
+## Panel administrativo y accesos por rol
+
+Después de iniciar sesión, todas las cuentas regresan al **Inicio público** (`/`), donde pueden continuar usando el portal. El botón **Administrar** permite entrar a los módulos administrativos correspondientes al rol.
+
+El botón **Administrar** ya no despliega un menú. Para Administrador y Noticia abre la página **Selecciona un módulo** (`/admin/accesos`), que presenta los accesos del rol como tarjetas. Al abrir un módulo, la flecha compartida permite volver a esa selección. El rol Directorio tiene un único módulo administrativo, por lo que el botón lo lleva directamente a `/admin/directorio` y no muestra esa flecha. La ruta `/admin/` redirige al Panel de Inicio administrativo.
+
+La navegación visible no sustituye la autorización: `privateRouter.tsx` sigue protegiendo las rutas en el cliente y la API valida los permisos en cada endpoint administrativo.
+
 ## Compilación y lint
 
 Compila el monorepo:

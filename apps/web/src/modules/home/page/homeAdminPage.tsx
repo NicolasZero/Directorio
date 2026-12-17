@@ -1,16 +1,20 @@
 ﻿import { useEffect, useState } from 'react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { BookOpen, MapPin, Users, Calendar, ArrowRight, ShieldCheck, GraduationCap } from 'lucide-react'
-import { Link } from 'react-router'
+import { BookOpen, MapPin, Users, Calendar, ShieldCheck, GraduationCap } from 'lucide-react'
+import { useAuth } from '@/context/authContext'
+import AdminModuleCards from '../components/adminModuleCards'
 
 function HomeAdminPage() {
+  const { user } = useAuth()
+  const isAdministrator = user?.role === 'Administrador'
   const [stats, setStats] = useState({ directorios: 0, cursos: 0 })
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(isAdministrator)
   const [error, setError] = useState('')
 
   useEffect(() => {
+    if (!isAdministrator) return
+
     const fetchStats = async () => {
       try {
         const response = await fetch('/api/admin/stats')
@@ -32,11 +36,11 @@ function HomeAdminPage() {
     }
 
     fetchStats()
-  }, [])
+  }, [isAdministrator])
 
   return (
     <div className="bg-linear-to-br from-violet-100 dark:from-violet-950/80 via-white dark:via-black to-violet-100/50 dark:to-violet-950/30 py-6 px-4">
-      <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr] items-start">
+      <div className="container mx-auto grid max-w-7xl gap-6 lg:grid-cols-[1.4fr_1fr] items-start">
         <section className="rounded-[2rem] bg-neutral-50 dark:bg-neutral-900 shadow-xl p-8 border border-neutral-200 dark:border-neutral-800">
           <div className="flex items-center gap-4 mb-6">
             <figure className="p-3 rounded-2xl bg-violet-100 text-violet-600 dark:bg-violet-900 dark:text-violet-50">
@@ -44,20 +48,21 @@ function HomeAdminPage() {
             </figure>
             <div>
               <Badge variant="outline" className="mb-2 bg-violet-100 text-violet-700 dark:bg-violet-900 dark:text-violet-50">
-                Dashboard Admin
+                Panel de Inicio
               </Badge>
               <h1 className="text-3xl md:text-4xl font-bold text-foreground">
-                Bienvenido al Panel de Administracion
+                Bienvenido{user?.nombre ? `, ${user.nombre}` : ''}.
               </h1>
             </div>
           </div>
 
           <p className="text-base text-muted-foreground max-w-2xl">
-            Aqui puedes ver un resumen rapido de los recursos registrados en la base de datos.
-            Revisa los directorios y cursos disponibles, y navega directamente a las secciones de administracion.
+            {isAdministrator
+              ? 'Aquí puedes consultar el resumen de recursos y acceder a todos los módulos de administración.'
+              : 'Ya iniciaste sesión. Desde aquí puedes entrar directamente a los módulos habilitados para tu cuenta.'}
           </p>
 
-          <div className="mt-8 grid gap-4 sm:grid-cols-2">
+          {isAdministrator && <div className="mt-8 grid gap-4 sm:grid-cols-2">
             <Card className="bg-violet-50 dark:bg-muted border border-violet-200 dark:border-accent">
               <CardHeader>
                 <div className="flex items-center gap-3">
@@ -87,22 +92,13 @@ function HomeAdminPage() {
                 </CardDescription>
               </CardContent>
             </Card>
-          </div>
+          </div>}
 
-          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-            <Link to="/admin/directorio">
-              <Button size="lg" className="bg-violet-600 hover:bg-violet-700">
-                Administrar Directorio
-                <ArrowRight className="ml-2 h-4 w-4" />
-              </Button>
-            </Link>
-            <Link to="/admin/clases">
-              <Button size="lg" variant="outline">
-                Administrar Cursos
-                <ArrowRight className="ml-2 h-4 w-4" />
-              </Button>
-            </Link>
-          </div>
+          {!isAdministrator && (
+            <div className="mt-8 rounded-2xl border border-violet-200 bg-violet-50 p-5 text-sm text-violet-900 dark:border-violet-900 dark:bg-violet-950/40 dark:text-violet-100">
+              Tu sesión está activa. Elige uno de los módulos disponibles para comenzar.
+            </div>
+          )}
 
           {error ? (
             <div className="mt-6 rounded-2xl bg-red-50 text-red-700 px-4 py-3 text-sm dark:bg-red-950/20 dark:text-red-300">
@@ -111,7 +107,7 @@ function HomeAdminPage() {
           ) : null}
         </section>
 
-        <section className="space-y-6">
+        {isAdministrator ? <section className="space-y-6">
           <Card className="overflow-hidden rounded-[2rem] bg-violet-100/80 dark:bg-violet-900/80 shadow-lg border border-violet-200 dark:border-violet-800">
             <CardHeader className="px-6 py-5">
               <div className="flex items-center justify-between gap-4">
@@ -146,8 +142,23 @@ function HomeAdminPage() {
               </div>
             </CardContent>
           </Card>
-        </section>
+        </section> : <section className="rounded-[2rem] bg-neutral-50 p-6 shadow-xl dark:bg-neutral-900">
+          <AdminModuleCards
+            role={user?.role}
+            title="Tus módulos disponibles"
+            description="Solo aparecen las secciones autorizadas para tu rol."
+          />
+        </section>}
       </div>
+      {isAdministrator && (
+        <div className="container mx-auto mt-8 max-w-7xl rounded-[2rem] bg-neutral-50 p-6 shadow-xl dark:bg-neutral-900 md:p-8">
+          <AdminModuleCards
+            role={user?.role}
+            title="Accesos administrativos"
+            description="Selecciona uno de los módulos disponibles para tu rol."
+          />
+        </div>
+      )}
     </div>
   )
 }
